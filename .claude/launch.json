@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "faisca",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.js"],
+      "env": { "NO_OPEN": "1" },
+      "port": 4777,
+      "url": "http://127.0.0.1:4777"
+    },
+    {
+      "name": "faisca-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.js"],
+      "env": { "NO_OPEN": "1", "PORT": "4799", "FAISCA_DEMO": "1", "FAISCA_DATA_DIR": "C:\\Users\\Admin\\AppData\\Local\\Temp\\claude\\0489b1d0d0a8c914\\1650aa1d-4a8b-48f9-b8a1-dea9088670de\\scratchpad\\demo" },
+      "port": 4799,
+      "url": "http://127.0.0.1:4799"
+    }
+  ]
+}

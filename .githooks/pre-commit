@@ -1,0 +1,3 @@
+#!/bin/sh
+# Verificação de segredos antes de qualquer commit (manual ou automático).
+exec node "$(git rev-parse --show-toplevel)/scripts/check-secrets.mjs"

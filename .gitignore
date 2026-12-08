@@ -1,0 +1,34 @@
+# Dependências
+node_modules/
+
+# Dados do app: banco local com chaves/tokens, vídeos, vozes e uploads gerados
+data/
+
+# Segredos e configurações locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+client_secret*.json
+token*.json
+.claude/settings.local.json
+
+# Builds e saídas geradas
+dist/
+build/
+out/
+*.zip
+voz-teste.wav
+supervisor/report/
+supervisor/original/
+
+# Logs e lixo do sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
