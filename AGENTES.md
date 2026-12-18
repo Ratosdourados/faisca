@@ -42,3 +42,4 @@ Tudo o que a tela faz passa por `/api/...`. Os principais:
 - Antes de mexer no `db.json` à mão, fazer cópia (`db.json.antes-...`). Prefira a API.
 - A VPS não tem placa de vídeo e tem 2 núcleos: vídeo de animação (estilos Lego, Claymation etc.) demora mais. Um vídeo por vez.
 - A voz do Windows não existe aqui; use vozes edge-tts (ex.: `edge:pt-BR-AntonioNeural`).
+- **Vozes clonadas** (Chatterbox, `clone:<id>`, ex.: `clone:ultron`): referências em `data/vozes/`, criadas em Configurações › Vozes clonadas ou por `POST /api/clones` (`{name, audio}` em base64). O motor fica em `/opt/faisca/.venv-voz` e usa ~3 GB de RAM enquanto gera. Muito lento: ~20 s de processamento por segundo de fala. Um vídeo de 1 min leva ~20 a 40 min só de voz; 10 min, várias horas (melhor à noite).
