@@ -6,6 +6,12 @@ um pedido por linha (JSON) na entrada:
 Responde uma linha JSON na saída: {"id": 1, "ok": true} ou {"id": 1, "error": "..."}.
 O Faísca fecha o processo depois de alguns minutos parado (devolve ~3 GB de RAM).
 
+Instalação (VPS: /opt/faisca/.venv-voz; PC: usa o venv da voz do Ultron):
+  pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+  pip install chatterbox-tts==0.1.7
+  pip install --no-deps git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217
+(o pacote do PyPI só tem o modelo v2; o v3 está no GitHub.)
+
 Sem placa de vídeo ele é lento (dezenas de segundos por frase): bom para vídeo, não para conversa.
 """
 from __future__ import annotations
