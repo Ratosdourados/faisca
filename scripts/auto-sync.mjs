@@ -10,9 +10,24 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = (args, opts = {}) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
 
+// VPS: traz o que os agentes mudaram lá e envia o código novo (lá, o
+// faisca-sync aplica e reinicia o serviço). Sem VPS (offline), segue a vida.
+function syncVps() {
+  if (run(['remote']).split(/\s+/).includes('vps')) {
+    try {
+      run(['pull', '--no-rebase', '--no-edit', 'vps', 'main'], { timeout: 60000 });
+      run(['push', 'vps', 'HEAD:main'], { timeout: 60000 });
+      run(['push', 'origin', 'HEAD:main']);
+      console.log('[auto-sync] VPS sincronizada.');
+    } catch (e) {
+      console.error('[auto-sync] VPS não sincronizada (tenta de novo na próxima): ' + String(e.stderr || e.message).slice(0, 300));
+    }
+  }
+}
+
 try {
   run(['add', '-A']);
-  if (!run(['diff', '--cached', '--name-only']).trim()) process.exit(0); // nada mudou
+  if (!run(['diff', '--cached', '--name-only']).trim()) { syncVps(); process.exit(0); } // nada mudou aqui
 
   const stamp = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
   try {
@@ -32,6 +47,8 @@ try {
     run(['push', 'origin', 'HEAD:main']);
   }
   console.log('[auto-sync] Alterações enviadas para o GitHub.');
+
+  syncVps();
 } catch (e) {
   console.error('[auto-sync] Falha ao enviar:\n' + (e.stderr || e.message));
   process.exit(2);
