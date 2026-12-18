@@ -101,7 +101,7 @@ function pickFormato(b, prev = {}) {
   const m = {};
   const has = (k) => k in b;
   if (has('name')) m.name = STR(b.name, 60).trim();
-  for (const [k, n] of [['niche', 200], ['audience', 200], ['tone', 200], ['cta', 300], ['extra', 2000], ['channelName', 80], ['baseContext', 4000], ['language', 60], ['languageCode', 10], ['styleId', 60], ['voice', 200], ['postTimes', 100], ['categoryId', 4], ['productName', 120], ['kiwifyProductId', 80]]) if (has(k)) m[k] = STR(b[k], n);
+  for (const [k, n] of [['niche', 200], ['audience', 200], ['tone', 200], ['cta', 300], ['extra', 2000], ['channelName', 80], ['baseContext', 4000], ['language', 60], ['languageCode', 10], ['styleId', 60], ['icon', 8], ['voice', 200], ['postTimes', 100], ['categoryId', 4], ['productName', 120], ['kiwifyProductId', 80]]) if (has(k)) m[k] = STR(b[k], n);
   if (has('privacy')) m.privacy = ['public', 'unlisted', 'private'].includes(b.privacy) ? b.privacy : 'public';
   if (has('voiceRate')) m.voiceRate = Math.max(-5, Math.min(5, Number(b.voiceRate) || 0));
   if (has('autoUpload')) m.autoUpload = b.autoUpload === true || b.autoUpload === 'on' || b.autoUpload === 'true';

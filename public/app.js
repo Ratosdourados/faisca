@@ -345,12 +345,49 @@ render.formatos = () => {
   ${list.length ? `<div class="fgrid">${list.map((m) => `<button class="fcard" data-fmt="${m.id}">${coverHtml(m)}<b>${esc(m.name)}</b>${m.approved === false ? '<em class="badge">aprovar prévia</em>' : ''}</button>`).join('')}</div>`
     : f === 'all' ? `<div class="empty"><b>Nenhum formato ainda</b>Mande 3 vídeos de referência: a IA estuda a câmera, o roteiro e as animações e monta o formato para você aprovar.<div style="margin-top:14px"><button class="btn pri" data-act="newfmt">+ Criar o primeiro formato</button></div></div>`
     : `<div class="empty"><b>Nenhum formato nesta conta</b>Abra um formato e marque esta conta em “Onde postar”.</div>`}
+  ${f === 'all' ? animGallery() : ''}
   <div class="refsec">
     <div class="h3" style="margin:26px 0 10px">${LINK_ICON.replace('<svg', '<svg width="15" height="15"')} Vídeos de referência ${acc ? `de <b>${esc(acc.title || acc.handle || acc.name)}</b>` : '<span class="hint">sem canal · escolha um canal acima para ver os dele</span>'}</div>
     <form class="paste" id="refForm"><textarea name="text" placeholder="Cole links de vídeos (YouTube, TikTok, Instagram, Facebook), um por linha. Ctrl+Enter adiciona." spellcheck="false"></textarea><div class="acts"><button class="btn pri" type="submit">Adicionar${acc ? ' a este canal' : ''}</button></div></form>
     ${refs.length ? `<div class="vgrid">${refs.map(refCard).join('')}</div>` : '<p class="hint" style="margin:4px 0 0">Nenhuma referência aqui ainda. Depois de colar, clique em <b>Analisar</b>: a IA identifica personagens, cenários, câmera e roteiro.</p>'}
   </div>`;
 };
+// Estilos de animação (12 modelos prontos): um clique cria o formato.
+const animStyles = () => S.styles.filter((s) => s.engine === 'estilo');
+function animGallery() {
+  const list = animStyles();
+  if (!list.length) return '';
+  return `<div class="h3" style="margin:30px 0 10px">Estilos de animação <span class="hint">modelos prontos: escolha um, escreva a história e o Faísca faz o vídeo inteiro (roteiro, vozes, música e animação)</span></div>
+  <div class="fgrid">${list.map((s) => `<button class="fcard anim" data-anim="${esc(s.id)}"><span class="cv" style="background:linear-gradient(135deg, ${esc(s.bgColors[0])}, ${esc(s.bgColors[1])})"><span class="ic">${esc(s.icon || '🎬')}</span>${S.moldes.some((m) => m.styleId === s.id) ? '<em class="badge ok">em uso</em>' : ''}</span><b>${esc(s.name.replace(/^Animação /, ''))}</b><small>${esc(s.about || '')}</small></button>`).join('')}</div>`;
+}
+function animFormatDialog(s) {
+  if (!s) return;
+  const short = s.name.replace(/^Animação /, '');
+  let kind = 'vertical';
+  const { el, close } = modal(`Novo formato · ${esc(short)}`, `
+    <div class="prodhead"><span class="cv" style="background:linear-gradient(135deg, ${esc(s.bgColors[0])}, ${esc(s.bgColors[1])})"><span class="ic">${esc(s.icon)}</span></span><div class="soft" style="font-size:12.5px;line-height:1.6">${esc(s.about)}<br>A IA escreve a história com personagens e cenários, cada personagem ganha uma voz, a música é composta para o clima da história e a animação é feita do zero neste estilo.</div></div>
+    <label class="f">Nome do formato<input id="afName" maxlength="60" value="${esc('Histórias em ' + short)}"></label>
+    <div class="f"><span>Formato do vídeo</span><div class="seg solid" id="afKind"><button type="button" data-kind="vertical" class="on">Vertical · 9:16 (Shorts, Reels, TikTok)</button><button type="button" data-kind="long">Horizontal · 16:9</button></div></div>
+    <label class="f">Duração<select id="afDur">${[[0.5, '30 segundos'], [1, '1 minuto'], [1.5, '1 minuto e meio'], [2, '2 minutos'], [3, '3 minutos']].map(([v, l]) => `<option value="${v}" ${v === 1 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="f">Voz do narrador <span class="hint">os personagens ganham vozes próprias</span><select id="afVoice">${voiceOptions('edge:pt-BR-AntonioNeural')}</select></label>
+    <p class="hint" style="margin:0">Cada vídeo leva uns 20 a 40 minutos: a IA escreve a animação e o Faísca grava quadro a quadro.</p>`,
+    '<button class="btn" data-close>Cancelar</button><button class="btn pri" data-afok>Criar e escrever a história</button>');
+  el.addEventListener('click', (e) => {
+    const k = e.target.closest('#afKind [data-kind]');
+    if (k) { kind = k.dataset.kind; el.querySelectorAll('#afKind button').forEach((b) => b.classList.toggle('on', b === k)); return; }
+    const ok = e.target.closest('[data-afok]');
+    if (!ok) return;
+    const name = el.querySelector('#afName').value.trim();
+    if (!name) return el.querySelector('#afName').focus();
+    busy(ok, async () => {
+      const m = await api('/api/moldes', { method: 'POST', body: { name, styleId: s.id, icon: s.icon, kind, durationMin: Number(el.querySelector('#afDur').value), voice: el.querySelector('#afVoice').value, platforms: kind === 'vertical' ? ['shorts', 'instagram', 'tiktok'] : ['youtube'] } });
+      await load.moldes();
+      close();
+      refreshFormatos();
+      produceDialog(m);
+    });
+  });
+}
 function refCard(r) {
   const a = r.analysis;
   const running = [...TASKS.values()].some((t) => t.refId === r.id && t.status === 'rodando');
@@ -380,6 +417,8 @@ $('#v-formatos').addEventListener('keydown', (e) => { if (e.target.name === 'tex
 $('#v-formatos').addEventListener('click', async (e) => {
   const pm = e.target.closest('[data-pfmenu]');
   if (pm) { e.stopPropagation(); return profileMenu(pm, profileOf(pm.dataset.pfmenu)); }
+  const af = e.target.closest('[data-anim]');
+  if (af) return animFormatDialog(styleOf(af.dataset.anim));
   const fm = e.target.closest('[data-fmt]');
   if (fm) { const m = moldeOf(fm.dataset.fmt); return m.approved === false ? formatoEditor(m) : produceDialog(m); }
   const acc = e.target.closest('[data-acc]');
@@ -717,6 +756,7 @@ function produceDialog(m, preset = {}) {
   const { el, close } = modal(esc(m.name), `
     <div class="prodhead">${coverHtml(m)}<div><div class="soft" style="font-size:12.5px;line-height:1.6">${esc(styleOf(m.styleId)?.name || 'história animada')} · ${m.format === '9:16' ? 'vertical 9:16' : 'horizontal 16:9'} · ${durLabel(m.durationMin)}${m.approved === false ? ' · <b>formato ainda não aprovado</b>' : ''}${ref ? `<br>Referência: <b>${esc(ref.title)}</b>` : ''}</div></div></div>
     <label class="f">Prompt do vídeo: o que vai acontecer neste vídeo?<textarea id="pdBrief" rows="4" placeholder="ex.: O capitão encontra um navio abandonado no meio da tempestade e precisa decidir se entra nele.">${esc(preset.brief || '')}</textarea></label>
+    ${styleOf(m.styleId)?.engine === 'estilo' ? `<p class="hint" style="margin:-4px 0 0">Estilo ${esc(styleOf(m.styleId).name.replace(/^Animação /, ''))}: a IA cria os personagens e os cenários da história. Se quiser usar os seus, marque abaixo.</p>` : ''}
     ${ref ? '' : '<label class="chk"><input type="checkbox" id="pdMulti"> Cada linha é um vídeo diferente</label>'}
     <div class="f"><span>Idioma deste vídeo</span>${langPicker(m.language)}</div>
     <label class="chk"><input type="checkbox" id="pdTr" ${m.translate !== false ? 'checked' : ''}> Traduzir para o idioma escolhido${ref?.analysis?.language ? ` <span class="hint">(a referência está em ${esc(ref.analysis.language)}; desmarque para manter)</span>` : ''}</label>

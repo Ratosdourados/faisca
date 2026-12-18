@@ -196,6 +196,8 @@ div.f { display: flex; flex-direction: column; gap: 8px; font-size: 11.5px; colo
 .fcard b { font-size: 14px; font-weight: 600; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16/9; border-radius: var(--r-media); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
 .cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fcard.anim small { font-size: 12px; line-height: 1.45; color: var(--mut); padding: 0 4px; margin-top: -4px; }
+.fcard.anim .cv .badge { position: absolute; top: 10px; left: 10px; }
 .cv .ic { font-size: 40px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35)); }
 .fhead { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
 .cvbox { width: 240px; display: flex; flex-direction: column; gap: 8px; }

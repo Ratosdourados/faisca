@@ -24,6 +24,7 @@ A interface segue o layout do app de referência: tema escuro monocromático, fo
 | Aba | O que faz | Como funciona |
 |---|---|---|
 | **Formatos** | Um formato por estilo de vídeo, e os vídeos de referência de cada canal | Escolha um canal ou perfil nos chips do topo. Embaixo dos formatos ficam os **vídeos de referência daquele canal**: cole links e clique em **Analisar**. A análise mostra os cortes, o ritmo, o roteiro, a câmera, as animações e os **personagens encontrados**. Em **Fazer nossa versão** você troca os personagens deles pelos seus, escolhe o cenário e decide se traduz ou não. **+ Novo formato** recebe 3 links de referência e cria um estilo de edição, os personagens, os cenários e uma prévia de 10 s. O formato só vale depois que você **aprova a prévia** (movimento, troca de câmera, silhueta e detalhe das cenas). Se não gostar, peça um ajuste com prompt. |
+| **Formatos › Estilos de animação** | 12 modelos prontos: Claymation, Anime, 8-bit, Flat Vector, Comic Book, 3D Texturizado, Cartoon, Retro Low-Poly, Livro Ilustrado, Lego, Papelão e Papel Recortado | Clique num estilo e o formato é criado. Depois é só escrever o prompt da história. A IA escreve o roteiro com personagens e cenários, cada personagem ganha uma voz (edge-tts), a música é composta para o clima da história (`lib/trilha.py`) e a IA escreve a animação inteira num HTML naquele estilo (three.js ou canvas, com os guias de `animacao/estilos/`). O Faísca confere se a animação abre e desenha (se der erro, pede para a IA consertar), grava quadro a quadro no Edge e junta com o som. Leva de 20 a 40 min por vídeo. |
 | **Personagens** | Elenco e cenários salvos | Personagens desenhados pela IA em silhueta articulada, com a **voz padrão** de cada um e a marca "principal". Os principais entram por padrão nas histórias. Também guarda os cenários. Ao produzir, você escolhe o elenco e o cenário de cada vídeo. |
 | **Upload › Produção** | Fila de produção | Cada vídeo tem formato, resolução, thumbnail e estilo. As etapas aparecem com porcentagem. Ao terminar, o vídeo vai para **Esperando sua aprovação**: aprove (ele entra na fila de upload) ou escreva um prompt para **remodelar**, e ele é refeito. |
 | **Upload › Fila de Upload** | Vídeos prontos com data e hora programadas | Os botões são Trocar thumb, Abrir no Explorer, Editar SEO, Tirar da fila e Upload. O contador "●●○○○○ 2/6 hoje · zera em Xh" mostra o limite diário. |
@@ -83,8 +84,12 @@ lib/jobs.js      fila de produção, horários e cota de upload
 lib/kiwify.js    vendas da Kiwify
 lib/refs.js      baixa e mede vídeos de referência (yt-dlp + ffmpeg: cortes, quadros, legenda)
 lib/story.js     histórias animadas: elenco, cenários e voz por personagem
+lib/estilos.js   os 12 estilos de animação (modelos prontos)
+lib/estilo-video.js  produção nesses estilos: vozes, trilha, animação em HTML, gravação
+lib/trilha.py    música de fundo composta em código + mixagem com as vozes
 lib/social.js    login e postagem no Instagram, Facebook e TikTok
 animacao/        motor de animação (Remotion): personagens, câmera, cenários
+animacao/estilos/ guias dos 12 estilos e um exemplo que funciona (Lego)
 supervisor/      supervisor de similaridade (npm run supervisor)
 public/          interface
 data/            banco local, vídeos gerados (não compartilhe esta pasta)

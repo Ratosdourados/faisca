@@ -1,6 +1,6 @@
 """Gera a fala com edge-tts e salva o tempo de cada palavra (para legendas sincronizadas).
 
-Uso: python edge_words.py VOZ TEXTO.txt SAIDA.mp3 PALAVRAS.json [taxa ex.: +0%]
+Uso: python edge_words.py VOZ TEXTO.txt SAIDA.mp3 PALAVRAS.json [taxa ex.: +0%] [tom ex.: +0Hz]
 """
 import asyncio
 import json
@@ -9,10 +9,10 @@ import sys
 import edge_tts
 
 
-async def main(voice, txt, out_mp3, out_json, rate="+0%"):
+async def main(voice, txt, out_mp3, out_json, rate="+0%", pitch="+0Hz"):
     text = open(txt, encoding="utf-8").read()
     try:
-        com = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
+        com = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, boundary="WordBoundary")
     except TypeError:  # versões antigas não têm o parâmetro boundary
         com = edge_tts.Communicate(text, voice, rate=rate)
     words = []
