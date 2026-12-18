@@ -1487,6 +1487,10 @@ render.config = async () => {
     <div class="row" style="margin-top:-4px"><button type="button" class="btn sm" id="cfgPixTest">Testar chave do Pixabay</button><span class="mut" id="cfgPixOut" style="font-size:12px"></span></div>
     <h3>Opcionais</h3>
     <div class="grid2">${inp('elevenlabsKey', 'ElevenLabs: vozes premium')}${inp('openaiKey', 'OpenAI: vozes TTS')}</div>
+    <h3>Vozes clonadas</h3>
+    <p class="mut" style="font-size:12px;margin-top:-4px">Envie de 8 a 20 segundos de alguém falando sozinho, sem música (pode ser gravado no celular). A voz aparece na lista de vozes dos formatos e personagens como “voz clonada”. Roda no Chatterbox, grátis e sem placa de vídeo, mas é <b>lento</b>: cada frase leva dezenas de segundos, então um vídeo de 1 minuto pode levar uns 20 a 40 minutos de voz.</p>
+    <div id="clList" class="mut" style="font-size:12.5px">Carregando…</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><input id="clName" placeholder="Nome da voz (ex.: Carlos narrador)" style="flex:1;min-width:180px"><input type="file" id="clFile" accept="audio/*,video/*" style="flex:1;min-width:180px"><button type="button" class="btn sm" id="clAdd">Clonar voz</button></div>
     <h3>VoiceStudio · vozes locais e clonagem</h3>
     <div class="grid2">${inp('voicestudioUrl', 'Endereço do VoiceStudio')}${inp('voicestudioKey', 'Chave da API (só se você ativou uma)')}</div>
     <p class="mut" style="font-size:12px">Com o app VoiceStudio aberto, as vozes e os clones salvos nele aparecem na lista de vozes dos formatos como “VoiceStudio”. Roda no seu PC, sem custo por uso.</p>
@@ -1496,6 +1500,29 @@ render.config = async () => {
   <div class="h2 rise" id="aparencia">Aparência <span class="mut" style="font-weight:400;font-size:12.5px">cores e degradês do app</span></div>
   <div class="box pad rise" id="appearance"></div></div>`;
   renderAppearance();
+  const clLoad = async () => {
+    const r = await api('/api/clones').catch(() => null);
+    const el = $('#clList');
+    if (!el || !r) return;
+    if (!r.available) { el.textContent = 'O motor da voz clonada (Chatterbox) não está instalado nesta máquina.'; $('#clAdd').disabled = true; return; }
+    el.innerHTML = r.voices.length ? r.voices.map((v) => `<div class="row" style="gap:10px;align-items:center;margin:4px 0"><b style="color:var(--ink)">${esc(v.name)}</b><audio controls preload="none" src="/api/clones/${encodeURIComponent(v.id)}/audio" style="height:30px"></audio><button type="button" class="btn sm" data-cldel="${esc(v.id)}">Apagar</button></div>`).join('') : 'Nenhuma voz clonada ainda.';
+    el.querySelectorAll('[data-cldel]').forEach((b) => (b.onclick = () => busy(b, async () => {
+      if (!confirm('Apagar esta voz clonada? Formatos e personagens que usam ela vão precisar de outra voz.')) return;
+      await api('/api/clones/' + encodeURIComponent(b.dataset.cldel), { method: 'DELETE' });
+      clLoad();
+    })));
+  };
+  clLoad();
+  $('#clAdd').onclick = (e) => busy(e.target, async () => {
+    const f = $('#clFile').files[0];
+    if (!f) return toast('Escolha o arquivo de áudio com a voz.');
+    if (f.size > 25 * 1024 * 1024) return toast('Arquivo grande demais: envie só um trecho de até 20 segundos.');
+    const audio = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+    await api('/api/clones', { method: 'POST', body: { name: $('#clName').value, audio } });
+    $('#clName').value = ''; $('#clFile').value = '';
+    toast('Voz clonada salva. Ela já aparece na lista de vozes.');
+    clLoad();
+  });
   $('#cfgPixTest').onclick = (e) => busy(e.target, async () => {
     const out = $('#cfgPixOut');
     out.textContent = '';

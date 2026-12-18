@@ -1,6 +1,7 @@
 // Faísca Studio — servidor local. Abra http://127.0.0.1:4777 no navegador.
 import * as stock from './lib/stock.js';
 import * as auth from './lib/auth.js';
+import * as clone from './lib/clone.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,7 @@ const HOST = process.env.FAISCA_HOST || '127.0.0.1';
 const IS_WIN = process.platform === 'win32';
 const REDIRECT = `http://127.0.0.1:${PORT}/oauth/callback`;
 const app = express();
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '40mb' })); // 40 MB: áudio de voz para clonar vem em base64
 // Acesso pela internet (VPS, pelo Caddy) pede senha; direto em 127.0.0.1 não.
 auth.routes(app, path.join(store.ROOT, 'public'));
 app.use(auth.middleware);
@@ -47,6 +48,20 @@ app.get('/api/config', (req, res) => {
   const out = {};
   for (const [k, v] of Object.entries(store.config())) out[k] = SECRET_KEYS.includes(k) ? mask(v) : v;
   res.json(out);
+});
+// Vozes clonadas (Chatterbox): trecho de 8 a 20 s de alguém falando.
+app.get('/api/clones', (req, res) => res.json({ available: clone.available(), voices: clone.list() }));
+app.post('/api/clones', async (req, res) => {
+  try {
+    res.json(await clone.add({ name: req.body?.name, audioBase64: req.body?.audio, lang: req.body?.lang || 'pt' }));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.delete('/api/clones/:id', (req, res) => { clone.remove(req.params.id); res.json({ ok: true }); });
+app.get('/api/clones/:id/audio', (req, res) => {
+  const f = path.join(clone.VOZES_DIR, path.basename(req.params.id) + '.wav');
+  fs.existsSync(f) ? res.sendFile(f) : res.status(404).end();
 });
 // Testa a chave do Pixabay (a digitada no campo, ou a salva).
 app.post('/api/config/test-pixabay', async (req, res) => {
@@ -101,6 +116,7 @@ app.get('/api/status', async (req, res) => {
     oauth: !!(c.googleClientId && c.googleClientSecret),
     pexels: !!c.pexelsKey,
     pixabay: !!c.pixabayKey,
+    clone: clone.available(),
     kiwify: kiwify.configured(),
     channels: store.list('channels').length,
     redirectUri: REDIRECT,
