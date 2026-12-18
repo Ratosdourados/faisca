@@ -369,7 +369,7 @@ function ytFormatDialog(s) {
     <div class="ytprev"><video src="${esc(s.preview)}.mp4" autoplay loop muted playsinline></video></div>
     <div class="h3" style="margin:0">${esc(s.name)}</div>
     <p class="soft" style="margin:0;font-size:12.5px;line-height:1.6">${esc(s.about)}</p>
-    ${photos ? '<p class="hint" id="yfPex" style="margin:0">Este estilo usa fotos de banco de imagens (Pexels). <b>Para as fotos aparecerem, cole a chave do Pexels (grátis) em Configurações</b>; sem ela o fundo vira um degradê.</p>' : ''}
+    ${photos ? '<p class="hint" id="yfPex" style="margin:0">Este estilo usa fotos de banco de imagens. <b>Para as fotos aparecerem, cole a chave do Pixabay (grátis) em Configurações</b>; sem ela o fundo vira um degradê.</p>' : ''}
     <label class="f">Nome do formato<input id="yfName" maxlength="60" value="" placeholder="ex.: Mistérios da história"></label>
     <label class="f">Tema geral do canal <span class="hint">opcional</span><input id="yfNiche" maxlength="200" placeholder="ex.: curiosidades históricas pouco conhecidas"></label>
     <div class="f"><span>Formato do vídeo</span><div class="seg solid" id="yfKind"><button type="button" data-kind="long" class="on">Horizontal · 16:9 (YouTube)</button><button type="button" data-kind="vertical">Vertical · 9:16 (Shorts, Reels, TikTok)</button></div></div>
@@ -380,7 +380,7 @@ function ytFormatDialog(s) {
   const drawDur = () => { const def = kind === 'long' ? 10 : 1; el.querySelector('#yfDur').innerHTML = durs().map(([v, l]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${l}</option>`).join(''); };
   drawDur();
   setTimeout(() => el.querySelector('#yfName').focus(), 60);
-  if (photos) api('/api/config').then((c) => { const h = el.querySelector('#yfPex'); if (c.pexelsKey && h) h.textContent = 'Este estilo usa fotos de banco de imagens (Pexels): a chave já está configurada.'; }).catch(() => {});
+  if (photos) api('/api/config').then((c) => { const h = el.querySelector('#yfPex'); if ((c.pixabayKey || c.pexelsKey) && h) h.textContent = 'Este estilo usa fotos de banco de imagens: a chave já está configurada.'; }).catch(() => {});
   el.addEventListener('click', (e) => {
     const k = e.target.closest('#yfKind [data-kind]');
     if (k) { kind = k.dataset.kind; el.querySelectorAll('#yfKind button').forEach((b) => b.classList.toggle('on', b === k)); return drawDur(); }
@@ -1481,8 +1481,12 @@ render.config = async () => {
     <h3>Vendas · Kiwify</h3>
     <div class="grid2">${inp('kiwifyClientId', 'Client ID')}${inp('kiwifyClientSecret', 'Client secret')}${inp('kiwifyAccountId', 'Account ID')}</div>
     <p class="mut" style="font-size:12px">Na Kiwify: Apps → API → Criar API Key. Depois informe o ID do produto em cada formato.</p>
+    <h3>Fotos de fundo</h3>
+    <p class="mut" style="font-size:12px;margin-top:-4px">Os estilos para YouTube com fotos buscam as imagens aqui. Basta uma das duas chaves; com as duas, o Faísca tenta o Pexels primeiro e depois o Pixabay. O Pexels parou de emitir chaves novas em dez/2026.</p>
+    <div class="grid2">${inp('pixabayKey', 'Pixabay: fotos grátis · <a href="https://pixabay.com/api/docs/" target="_blank">pegar a chave</a> (entre na conta; a chave aparece em “key”)')}${inp('pexelsKey', 'Pexels: fotos grátis (chaves novas pausadas)')}</div>
+    <div class="row" style="margin-top:-4px"><button type="button" class="btn sm" id="cfgPixTest">Testar chave do Pixabay</button><span class="mut" id="cfgPixOut" style="font-size:12px"></span></div>
     <h3>Opcionais</h3>
-    <div class="grid2">${inp('pexelsKey', 'Pexels: fotos de fundo grátis · <a href="https://www.pexels.com/api/" target="_blank">obter</a>')}${inp('elevenlabsKey', 'ElevenLabs: vozes premium')}${inp('openaiKey', 'OpenAI: vozes TTS')}</div>
+    <div class="grid2">${inp('elevenlabsKey', 'ElevenLabs: vozes premium')}${inp('openaiKey', 'OpenAI: vozes TTS')}</div>
     <h3>VoiceStudio · vozes locais e clonagem</h3>
     <div class="grid2">${inp('voicestudioUrl', 'Endereço do VoiceStudio')}${inp('voicestudioKey', 'Chave da API (só se você ativou uma)')}</div>
     <p class="mut" style="font-size:12px">Com o app VoiceStudio aberto, as vozes e os clones salvos nele aparecem na lista de vozes dos formatos como “VoiceStudio”. Roda no seu PC, sem custo por uso.</p>
@@ -1492,6 +1496,18 @@ render.config = async () => {
   <div class="h2 rise" id="aparencia">Aparência <span class="mut" style="font-weight:400;font-size:12.5px">cores e degradês do app</span></div>
   <div class="box pad rise" id="appearance"></div></div>`;
   renderAppearance();
+  $('#cfgPixTest').onclick = (e) => busy(e.target, async () => {
+    const out = $('#cfgPixOut');
+    out.textContent = '';
+    try {
+      const r = await api('/api/config/test-pixabay', { method: 'POST', body: { key: $('#cfgF').pixabayKey.value } });
+      out.style.color = 'var(--up)';
+      out.textContent = `Funcionou: o Pixabay respondeu (${r.total} fotos de floresta). Agora clique em Salvar configurações.`;
+    } catch (err) {
+      out.style.color = 'var(--down)';
+      out.textContent = err.message;
+    }
+  });
   $('#cfgF').onsubmit = (e) => { e.preventDefault(); busy($('button.pri', e.target), async () => { await api('/api/config', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast('Configurações salvas.'); await Promise.all([load.status(), load.voices(), load.social()]); render.config(); }); };
   $('#v-config').onclick = async (e) => {
     const d = e.target.closest('[data-chdel]');

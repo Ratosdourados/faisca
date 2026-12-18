@@ -1,4 +1,5 @@
 // Faísca Studio — servidor local. Abra http://127.0.0.1:4777 no navegador.
+import * as stock from './lib/stock.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,7 +33,7 @@ app.use('/fonts', express.static(path.join(store.ROOT, 'node_modules', 'geist', 
 app.use('/docs', express.static(path.join(store.ROOT, 'docs'), { setHeaders: (res, p) => { if (p.endsWith('.md')) res.setHeader('Content-Type', 'text/plain; charset=utf-8'); } }));
 app.use('/supervisor', express.static(path.join(store.ROOT, 'supervisor', 'report')));
 
-const SECRET_KEYS = ['anthropicKey', 'youtubeApiKey', 'googleClientSecret', 'pexelsKey', 'elevenlabsKey', 'openaiKey', 'voicestudioKey', 'kiwifyClientSecret', 'metaAppSecret', 'tiktokClientSecret', 'instagramAppSecret'];
+const SECRET_KEYS = ['anthropicKey', 'youtubeApiKey', 'googleClientSecret', 'pexelsKey', 'pixabayKey', 'elevenlabsKey', 'openaiKey', 'voicestudioKey', 'kiwifyClientSecret', 'metaAppSecret', 'tiktokClientSecret', 'instagramAppSecret'];
 const mask = (v) => (v ? '••••' + v.slice(-4) : '');
 const hasAI = async () => !!(await ai.provider());
 
@@ -41,6 +42,18 @@ app.get('/api/config', (req, res) => {
   const out = {};
   for (const [k, v] of Object.entries(store.config())) out[k] = SECRET_KEYS.includes(k) ? mask(v) : v;
   res.json(out);
+});
+// Testa a chave do Pixabay (a digitada no campo, ou a salva).
+app.post('/api/config/test-pixabay', async (req, res) => {
+  const typed = String(req.body?.key || '').trim();
+  const key = typed && !typed.startsWith('••••') ? typed : store.config().pixabayKey;
+  if (!key) return res.status(400).json({ error: 'Cole a chave do Pixabay primeiro.' });
+  try {
+    const r = await stock.testPixabay(key);
+    r.ok ? res.json(r) : res.status(400).json({ error: r.error });
+  } catch (e) {
+    res.status(500).json({ error: 'Não consegui falar com o Pixabay: ' + e.message });
+  }
 });
 app.post('/api/config', (req, res) => {
   const patch = {};
@@ -82,6 +95,7 @@ app.get('/api/status', async (req, res) => {
     youtube: !!c.youtubeApiKey,
     oauth: !!(c.googleClientId && c.googleClientSecret),
     pexels: !!c.pexelsKey,
+    pixabay: !!c.pixabayKey,
     kiwify: kiwify.configured(),
     channels: store.list('channels').length,
     redirectUri: REDIRECT,
