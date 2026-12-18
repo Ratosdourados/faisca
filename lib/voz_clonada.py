@@ -57,7 +57,8 @@ def main() -> None:
     dispositivo = "cuda" if usa_gpu else "cpu"
     if dispositivo == "cpu":
         torch.set_num_threads(int(os.environ.get("FAISCA_CLONE_THREADS") or os.cpu_count() or 2))
-    modelo = ChatterboxMultilingualTTS.from_pretrained(device=dispositivo)
+    # v3 = a mesma versão já testada na voz do Ultron
+    modelo = ChatterboxMultilingualTTS.from_pretrained(device=dispositivo, t3_model=os.environ.get("FAISCA_CLONE_MODEL", "v3"))
     sr = modelo.sr
     atual = (None, None)
     print(json.dumps({"ready": True, "device": dispositivo}), flush=True)

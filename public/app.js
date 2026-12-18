@@ -1505,7 +1505,7 @@ render.config = async () => {
     const el = $('#clList');
     if (!el || !r) return;
     if (!r.available) { el.textContent = 'O motor da voz clonada (Chatterbox) não está instalado nesta máquina.'; $('#clAdd').disabled = true; return; }
-    el.innerHTML = r.voices.length ? r.voices.map((v) => `<div class="row" style="gap:10px;align-items:center;margin:4px 0"><b style="color:var(--ink)">${esc(v.name)}</b><audio controls preload="none" src="/api/clones/${encodeURIComponent(v.id)}/audio" style="height:30px"></audio><button type="button" class="btn sm" data-cldel="${esc(v.id)}">Apagar</button></div>`).join('') : 'Nenhuma voz clonada ainda.';
+    el.innerHTML = r.voices.length ? r.voices.map((v) => `<div class="row" style="gap:10px;align-items:center;margin:4px 0"><b style="color:var(--ink);min-width:110px">${esc(v.name)}</b><audio controls preload="none" src="/api/clones/${encodeURIComponent(v.id)}/audio" style="height:30px"></audio><button type="button" class="btn sm" data-cldel="${esc(v.id)}">Apagar</button></div>`).join('') : 'Nenhuma voz clonada ainda.';
     el.querySelectorAll('[data-cldel]').forEach((b) => (b.onclick = () => busy(b, async () => {
       if (!confirm('Apagar esta voz clonada? Formatos e personagens que usam ela vão precisar de outra voz.')) return;
       await api('/api/clones/' + encodeURIComponent(b.dataset.cldel), { method: 'DELETE' });
