@@ -315,7 +315,7 @@ function coverBg(m) {
   const c = styleOf(m.styleId)?.bgColors || ['#1b2a44', '#0b1220'];
   return `linear-gradient(135deg, ${c[0]}, ${c[1] || c[0]})`;
 }
-const coverHtml = (m) => `<span class="cv" style="background:${coverBg(m)}">${m.cover ? `<img src="${esc(m.cover)}" loading="lazy" alt="">` : `<span class="ic">${esc(m.icon || '🎬')}</span>`}</span>`;
+const coverHtml = (m) => { const pv = !m.cover && styleOf(m.styleId)?.preview; return `<span class="cv" style="background:${coverBg(m)}">${m.cover || pv ? `<img src="${esc(m.cover || pv + '.jpg')}" loading="lazy" alt="">` : `<span class="ic">${esc(m.icon || '🎬')}</span>`}</span>`; };
 const refreshFormatos = () => { if (S.view === 'formatos') render.formatos(); if (S.view === 'personagens') render.personagens(); };
 const LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
 
@@ -345,13 +345,59 @@ render.formatos = () => {
   ${list.length ? `<div class="fgrid">${list.map((m) => `<button class="fcard" data-fmt="${m.id}">${coverHtml(m)}<b>${esc(m.name)}</b>${m.approved === false ? '<em class="badge">aprovar prévia</em>' : ''}</button>`).join('')}</div>`
     : f === 'all' ? `<div class="empty"><b>Nenhum formato ainda</b>Mande 3 vídeos de referência: a IA estuda a câmera, o roteiro e as animações e monta o formato para você aprovar.<div style="margin-top:14px"><button class="btn pri" data-act="newfmt">+ Criar o primeiro formato</button></div></div>`
     : `<div class="empty"><b>Nenhum formato nesta conta</b>Abra um formato e marque esta conta em “Onde postar”.</div>`}
-  ${f === 'all' ? animGallery() : ''}
+  ${f === 'all' ? ytGallery() + animGallery() : ''}
   <div class="refsec">
     <div class="h3" style="margin:26px 0 10px">${LINK_ICON.replace('<svg', '<svg width="15" height="15"')} Vídeos de referência ${acc ? `de <b>${esc(acc.title || acc.handle || acc.name)}</b>` : '<span class="hint">sem canal · escolha um canal acima para ver os dele</span>'}</div>
     <form class="paste" id="refForm"><textarea name="text" placeholder="Cole links de vídeos (YouTube, TikTok, Instagram, Facebook), um por linha. Ctrl+Enter adiciona." spellcheck="false"></textarea><div class="acts"><button class="btn pri" type="submit">Adicionar${acc ? ' a este canal' : ''}</button></div></form>
     ${refs.length ? `<div class="vgrid">${refs.map(refCard).join('')}</div>` : '<p class="hint" style="margin:4px 0 0">Nenhuma referência aqui ainda. Depois de colar, clique em <b>Analisar</b>: a IA identifica personagens, cenários, câmera e roteiro.</p>'}
   </div>`;
 };
+// Estilos para YouTube (18 estilos de edição de vídeos narrados, bons para vídeos longos).
+const ytStyles = () => S.styles.filter((s) => s.group === 'youtube');
+const ytCover = (s) => `<span class="cv"><img src="${esc(s.preview)}.jpg" loading="lazy" alt="">${S.moldes.some((m) => m.styleId === s.id) ? '<em class="badge ok">em uso</em>' : ''}</span>`;
+function ytGallery() {
+  const list = ytStyles();
+  if (!list.length) return '';
+  return `<div class="h3" style="margin:30px 0 10px">Estilos para YouTube <span class="hint">vídeos narrados de qualquer duração (até 10 min ou mais): roteiro, voz, imagens ou fundo, legendas e thumbnail</span></div>
+  <div class="fgrid">${list.map((s) => `<button class="fcard anim yt" data-yt="${esc(s.id)}">${ytCover(s)}<b>${esc(s.name)}</b><small>${esc(s.about || '')}</small></button>`).join('')}</div>`;
+}
+function ytFormatDialog(s) {
+  if (!s) return;
+  const photos = s.bgType === 'stock';
+  let kind = 'long';
+  const { el, close } = modal('Novo formato para YouTube', `
+    <div class="ytprev"><video src="${esc(s.preview)}.mp4" autoplay loop muted playsinline></video></div>
+    <div class="h3" style="margin:0">${esc(s.name)}</div>
+    <p class="soft" style="margin:0;font-size:12.5px;line-height:1.6">${esc(s.about)}</p>
+    ${photos ? '<p class="hint" id="yfPex" style="margin:0">Este estilo usa fotos de banco de imagens (Pexels). <b>Para as fotos aparecerem, cole a chave do Pexels (grátis) em Configurações</b>; sem ela o fundo vira um degradê.</p>' : ''}
+    <label class="f">Nome do formato<input id="yfName" maxlength="60" value="" placeholder="ex.: Mistérios da história"></label>
+    <label class="f">Tema geral do canal <span class="hint">opcional</span><input id="yfNiche" maxlength="200" placeholder="ex.: curiosidades históricas pouco conhecidas"></label>
+    <div class="f"><span>Formato do vídeo</span><div class="seg solid" id="yfKind"><button type="button" data-kind="long" class="on">Horizontal · 16:9 (YouTube)</button><button type="button" data-kind="vertical">Vertical · 9:16 (Shorts, Reels, TikTok)</button></div></div>
+    <label class="f">Duração<select id="yfDur"></select></label>
+    <label class="f">Voz do narrador<select id="yfVoice">${voiceOptions('edge:pt-BR-AntonioNeural')}</select></label>`,
+    '<button class="btn" data-close>Cancelar</button><button class="btn pri" data-yfok>Criar e escrever o vídeo</button>', { wide: true });
+  const durs = () => (kind === 'long' ? [[3, '3 minutos'], [5, '5 minutos'], [8, '8 minutos'], [10, '10 minutos'], [12, '12 minutos'], [15, '15 minutos'], [20, '20 minutos']] : [[0.5, '30 segundos'], [1, '1 minuto'], [2, '2 minutos'], [3, '3 minutos']]);
+  const drawDur = () => { const def = kind === 'long' ? 10 : 1; el.querySelector('#yfDur').innerHTML = durs().map(([v, l]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${l}</option>`).join(''); };
+  drawDur();
+  setTimeout(() => el.querySelector('#yfName').focus(), 60);
+  if (photos) api('/api/config').then((c) => { const h = el.querySelector('#yfPex'); if (c.pexelsKey && h) h.textContent = 'Este estilo usa fotos de banco de imagens (Pexels): a chave já está configurada.'; }).catch(() => {});
+  el.addEventListener('click', (e) => {
+    const k = e.target.closest('#yfKind [data-kind]');
+    if (k) { kind = k.dataset.kind; el.querySelectorAll('#yfKind button').forEach((b) => b.classList.toggle('on', b === k)); return drawDur(); }
+    const ok = e.target.closest('[data-yfok]');
+    if (!ok) return;
+    const name = el.querySelector('#yfName').value.trim();
+    if (!name) { el.querySelector('#yfName').focus(); return toast('Dê um nome ao formato.', true); }
+    busy(ok, async () => {
+      const m = await api('/api/moldes', { method: 'POST', body: { name, niche: el.querySelector('#yfNiche').value.trim(), styleId: s.id, icon: '🎬', kind, durationMin: Number(el.querySelector('#yfDur').value), voice: el.querySelector('#yfVoice').value, platforms: kind === 'vertical' ? ['shorts', 'instagram', 'tiktok'] : ['youtube'] } });
+      await load.moldes();
+      close();
+      refreshFormatos();
+      produceDialog(m);
+    });
+  });
+}
+
 // Estilos de animação (12 modelos prontos): um clique cria o formato.
 const animStyles = () => S.styles.filter((s) => s.engine === 'estilo');
 function animGallery() {
@@ -417,6 +463,8 @@ $('#v-formatos').addEventListener('keydown', (e) => { if (e.target.name === 'tex
 $('#v-formatos').addEventListener('click', async (e) => {
   const pm = e.target.closest('[data-pfmenu]');
   if (pm) { e.stopPropagation(); return profileMenu(pm, profileOf(pm.dataset.pfmenu)); }
+  const yf = e.target.closest('[data-yt]');
+  if (yf) return ytFormatDialog(styleOf(yf.dataset.yt));
   const af = e.target.closest('[data-anim]');
   if (af) return animFormatDialog(styleOf(af.dataset.anim));
   const fm = e.target.closest('[data-fmt]');
