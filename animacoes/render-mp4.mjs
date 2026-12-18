@@ -2,7 +2,7 @@
 // Uso: node animacoes/render-mp4.mjs animacoes/lego-pelo-dia-de-hoje.html [fps]
 import {chromium} from 'playwright-core';
 import {pathToFileURL} from 'node:url';
-import {mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 
@@ -33,7 +33,10 @@ for (let i = 0; i < n; i++) {
   if (i % 60 === 0) console.log(`quadro ${i}/${n}  (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 }
 await browser.close();
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(dir, '%05d.jpg'),
+// áudio: <nome>.mix.wav (voz + música), se existir
+const mix = html.replace(/\.html$/, '.mix.wav');
+const audio = existsSync(mix) ? ['-i', mix, '-c:a', 'aac', '-b:a', '192k', '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-ar', '48000', '-shortest'] : [];
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', path.join(dir, '%05d.jpg'), ...audio,
   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'slow', '-movflags', '+faststart', out], {stdio: 'inherit'});
 rmSync(dir, {recursive: true, force: true});
 console.log('pronto:', out);
