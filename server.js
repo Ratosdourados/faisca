@@ -1,5 +1,6 @@
 // Faísca Studio — servidor local. Abra http://127.0.0.1:4777 no navegador.
 import * as stock from './lib/stock.js';
+import * as auth from './lib/auth.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,10 +23,14 @@ import * as socialRoutes from './lib/routes-social.js';
 
 const PKG = JSON.parse(fs.readFileSync(path.join(store.ROOT, 'package.json'), 'utf8'));
 const PORT = Number(process.env.PORT) || 4777;
-const HOST = '127.0.0.1';
+const HOST = process.env.FAISCA_HOST || '127.0.0.1';
+const IS_WIN = process.platform === 'win32';
 const REDIRECT = `http://127.0.0.1:${PORT}/oauth/callback`;
 const app = express();
 app.use(express.json({ limit: '5mb' }));
+// Acesso pela internet (VPS, pelo Caddy) pede senha; direto em 127.0.0.1 não.
+auth.routes(app, path.join(store.ROOT, 'public'));
+app.use(auth.middleware);
 app.use(express.static(path.join(store.ROOT, 'public')));
 app.use('/media', express.static(store.PROJECTS_DIR));
 app.use('/files', express.static(store.UPLOADS_DIR));
@@ -456,7 +461,7 @@ app.post('/api/projects/:id/open', (req, res) => {
   const p = getP(req, res);
   if (!p) return;
   const dir = jobs.projectDir(p);
-  if (req.query.dry !== '1') spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore' }).unref();
+  if (req.query.dry !== '1' && IS_WIN) spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore' }).unref();
   res.json({ ok: true, dir });
 });
 // Baixar para subir à mão no YouTube Studio (não gasta a cota da API).
@@ -603,5 +608,5 @@ app.listen(PORT, HOST, () => {
   refreshAll();
   checkUpdate();
   if (!process.env.FAISCA_DEMO) animate.warmUp();
-  if (!process.env.NO_OPEN) exec(`start "" "${url}"`);
+  if (!process.env.NO_OPEN && IS_WIN) exec(`start "" "${url}"`);
 });

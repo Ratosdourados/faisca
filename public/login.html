@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · faísca</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0b0d">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: var(--f-txt); }
+    .box { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r-box); padding: 30px 28px; box-shadow: var(--shadow); }
+    .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .logo img { width: 34px; height: 34px; }
+    .logo h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+    .box p { margin: 0 0 20px; color: var(--mut); font-size: 13.5px; line-height: 1.5; }
+    .box label { display: block; font-size: 12.5px; color: var(--mut); margin-bottom: 6px; }
+    .box input { display: block; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink); border: 1px solid var(--line2); border-radius: 12px; padding: 12px; font-size: 15px; margin-bottom: 14px; outline: none; font-family: inherit; }
+    .box input:focus { border-color: var(--blue); }
+    .box button { display: block; width: 100%; padding: 12px; font-size: 15px; border: 0; border-radius: var(--r-ctl); background: var(--grad); color: var(--gradink); font-weight: 600; cursor: pointer; font-family: inherit; }
+    .box button:disabled { opacity: .6; }
+    #err { color: var(--down); font-size: 13px; min-height: 18px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <form class="box" id="f">
+    <div class="logo"><img src="/icon.svg" alt=""><h1>faísca</h1></div>
+    <p>Digite a senha uma vez. Este navegador fica conectado.</p>
+    <label for="pw">Senha</label>
+    <input type="password" id="pw" autocomplete="current-password" autofocus required>
+    <button type="submit" id="go">Entrar</button>
+    <div id="err" role="alert"></div>
+  </form>
+  <script>
+    const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.textContent = ''; go.disabled = true;
+      try {
+        const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: document.getElementById('pw').value }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'Não foi possível entrar.');
+        const volta = new URLSearchParams(location.search).get('volta') || '/';
+        location.href = volta.startsWith('/') && !volta.startsWith('//') ? volta : '/';
+      } catch (x) { err.textContent = x.message; go.disabled = false; }
+    });
+  </script>
+</body>
+</html>
