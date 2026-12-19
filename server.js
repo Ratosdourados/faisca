@@ -63,6 +63,24 @@ app.get('/api/clones/:id/audio', (req, res) => {
   const f = path.join(clone.VOZES_DIR, path.basename(req.params.id) + '.wav');
   fs.existsSync(f) ? res.sendFile(f) : res.status(404).end();
 });
+// Fala um texto avulso numa voz clonada e devolve em m4a (o Ultron usa pelo Signal). Lento: ~20 s por segundo de fala.
+app.post('/api/clones/:id/falar', async (req, res) => {
+  const id = path.basename(req.params.id);
+  const text = String(req.body?.text || '').trim().slice(0, 3000);
+  if (!clone.list().some((v) => v.id === id)) return res.status(404).json({ error: 'Essa voz clonada não existe.' });
+  if (!text) return res.status(400).json({ error: 'Faltou o texto para falar.' });
+  const dir = path.join(store.UPLOADS_DIR, 'voicetest');
+  fs.mkdirSync(dir, { recursive: true });
+  const base = path.join(dir, `clone_${id}_${Date.now()}`);
+  try {
+    await tts.synth('clone:' + id, text, base + '.wav', 0);
+    await ffmpeg(['-y', '-i', base + '.wav', '-c:a', 'aac', '-b:a', '96k', base + '.m4a']);
+    res.sendFile(base + '.m4a', () => { for (const e of ['.wav', '.m4a']) fs.rmSync(base + e, { force: true }); });
+  } catch (e) {
+    for (const e2 of ['.wav', '.m4a']) fs.rmSync(base + e2, { force: true });
+    res.status(500).json({ error: e.message.slice(0, 300) });
+  }
+});
 // Testa a chave do Pixabay (a digitada no campo, ou a salva).
 app.post('/api/config/test-pixabay', async (req, res) => {
   const typed = String(req.body?.key || '').trim();
