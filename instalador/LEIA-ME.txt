@@ -1,0 +1,27 @@
+FAISCA STUDIO - INSTALADOR
+
+Instala do zero ou atualiza uma instalacao antiga. Seus dados (canais, formatos,
+personagens, videos e chaves, na pasta data) nunca sao apagados: antes de atualizar,
+o instalador faz uma copia do data\db.json.
+
+Como instalar:
+  - Duplo clique em "Instalar Faisca Studio.exe", ou
+  - Duplo clique em instalar.bat (nesta pasta).
+
+Opcoes (para rodar pelo PowerShell ou pelo Claude Code):
+  powershell -NoProfile -ExecutionPolicy Bypass -File instalar.ps1 -SemPerguntas
+    -Destino "C:\pasta\do\faisca"   pasta da instalacao antiga (se nao for a padrao)
+    -VozClonada                      instala tambem a voz clonada (Chatterbox, ~6 GB)
+    -SemPerguntas                    nao pergunta nada (bom para o Claude Code)
+
+O que ele faz:
+  1. Instala pelo winget o que faltar: Node.js 20+, ffmpeg, yt-dlp, Python 3.12.
+  2. Fecha o Faisca se estiver aberto e copia o codigo novo.
+  3. Instala as dependencias (npm) e o Python do app (.venv: edge-tts, numpy).
+  4. Configura a chave do Pixabay (fotos de fundo), so se o campo estiver vazio.
+  5. Cria o atalho "Faisca Studio" na Area de Trabalho.
+
+Depois:
+  - A IA usa o Claude Code da pessoa (assinatura Claude). Precisa estar instalado e logado.
+  - YouTube, Instagram e TikTok: cada pessoa conecta as proprias contas em Configuracoes.
+  - Endereco: http://localhost:4777
