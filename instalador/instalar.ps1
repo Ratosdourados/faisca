@@ -15,7 +15,8 @@ param(
   [switch]$SemPerguntas,
   [switch]$Teste  # para testar noutra pasta: nao cria atalhos e so fecha o Faisca daquela pasta
 )
-$ErrorActionPreference = 'Stop'
+# 'Continue': no Windows PowerShell, um aviso do npm/pip no stderr viraria erro fatal. Cada passo confere o resultado.
+$ErrorActionPreference = 'Continue'
 try { $Host.UI.RawUI.WindowTitle = 'Instalador do Faisca Studio' } catch {}
 $aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -97,28 +98,28 @@ try {
   Start-Sleep -Seconds 1
 
   Passo 'Copiando o Faisca'
-  New-Item -ItemType Directory -Force $Destino | Out-Null
+  New-Item -ItemType Directory -Force $Destino -ErrorAction Stop | Out-Null
   $db = Join-Path $Destino 'data\db.json'
   if (Test-Path $db) {
     $copia = "$db.antes-atualizacao-$(Get-Date -Format 'yyyy-MM-dd_HHmm')"
-    Copy-Item $db $copia
+    Copy-Item $db $copia -ErrorAction Stop
     Ok "Copia dos seus dados: $copia"
   }
   # código antigo sai (arquivos que não existem mais na versão nova); data, .venv e node_modules ficam
   foreach ($d in @('lib', 'public', 'supervisor', 'animacao')) {
     $p = Join-Path $Destino $d
-    if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+    if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction Stop }
   }
-  Expand-Archive -Path (Join-Path $aqui 'faisca.zip') -DestinationPath $Destino -Force
+  Expand-Archive -Path (Join-Path $aqui 'faisca.zip') -DestinationPath $Destino -Force -ErrorAction Stop
   Ok 'Codigo novo copiado.'
 
   Passo 'Instalando dependencias do app (pode levar alguns minutos)'
   Push-Location $Destino
   $env:PUPPETEER_SKIP_DOWNLOAD = '1'
-  npm ci --no-audit --no-fund 2>&1 | Out-Host
+  npm ci --no-audit --no-fund 2>&1 | ForEach-Object { "$_" } | Out-Host
   if ($LASTEXITCODE -ne 0) {
     Write-Host '  npm ci falhou; tentando npm install...'
-    npm install --no-audit --no-fund 2>&1 | Out-Host
+    npm install --no-audit --no-fund 2>&1 | ForEach-Object { "$_" } | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'A instalacao das dependencias falhou. Confira a internet e rode o instalador de novo.' }
   }
   Pop-Location
@@ -129,7 +130,7 @@ try {
   $vpy = Join-Path $venv 'Scripts\python.exe'
   if (-not (Test-Path $vpy)) { & $py -m venv $venv; if ($LASTEXITCODE -ne 0) { throw 'Nao consegui criar o .venv do Python.' } }
   & $vpy -m pip install --quiet --upgrade pip 2>&1 | Out-Null
-  & $vpy -m pip install --quiet --upgrade edge-tts numpy yt-dlp 2>&1 | Out-Host
+  & $vpy -m pip install --quiet --upgrade edge-tts numpy yt-dlp 2>&1 | ForEach-Object { "$_" } | Out-Host
   if ($LASTEXITCODE -ne 0) { throw 'Nao consegui instalar edge-tts e numpy no Python do app.' }
   Ok 'edge-tts, numpy e yt-dlp instalados em .venv.'
 
@@ -151,10 +152,10 @@ try {
     $nvidia = [bool](Get-Command nvidia-smi -ErrorAction SilentlyContinue)
     $idx = if ($nvidia) { 'https://download.pytorch.org/whl/cu124' } else { 'https://download.pytorch.org/whl/cpu' }
     Write-Host "  Instalando o torch ($(if ($nvidia) {'placa NVIDIA'} else {'sem placa de video'}))..."
-    & $vozPy -m pip install torch==2.6.0 torchaudio==2.6.0 --index-url $idx 2>&1 | Out-Host
-    & $vozPy -m pip install chatterbox-tts==0.1.7 2>&1 | Out-Host
-    & $vozPy -m pip install --no-deps --force-reinstall 'https://github.com/resemble-ai/chatterbox/archive/ab55923c27757c90cfcc407baa57dc25a7d25217.zip' 2>&1 | Out-Host
-    & $vozPy -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS; print('ok')" 2>&1 | Out-Host
+    & $vozPy -m pip install torch==2.6.0 torchaudio==2.6.0 --index-url $idx 2>&1 | ForEach-Object { "$_" } | Out-Host
+    & $vozPy -m pip install chatterbox-tts==0.1.7 2>&1 | ForEach-Object { "$_" } | Out-Host
+    & $vozPy -m pip install --no-deps --force-reinstall 'https://github.com/resemble-ai/chatterbox/archive/ab55923c27757c90cfcc407baa57dc25a7d25217.zip' 2>&1 | ForEach-Object { "$_" } | Out-Host
+    & $vozPy -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS; print('ok')" 2>&1 | ForEach-Object { "$_" } | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Host '  A voz clonada nao ficou pronta; o resto do Faisca funciona normal.' -ForegroundColor Red }
     else { Ok 'Voz clonada instalada (o modelo, ~3 GB, baixa no primeiro uso). Clone vozes em Configuracoes > Vozes clonadas.' }
   } else { Ok 'Pulada (da para instalar depois rodando o instalador com -VozClonada).' }
