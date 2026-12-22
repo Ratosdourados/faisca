@@ -1,4 +1,4 @@
-﻿# Monta o instalador do Faísca em dist\ (fora do git):
+# Monta o instalador do Faísca em dist\ (fora do git):
 #   dist\Instalar Faisca Studio.exe       (duplo clique)
 #   dist\Faisca-Studio-instalador.zip     (para o Claude Code de outra pessoa rodar sem cliques)
 # Leva o código atual (sem a pasta data, sem node_modules, sem vídeos) e a chave do Pixabay deste PC,
@@ -15,7 +15,7 @@ $fora = '^(animacoes/|instalador/|\.claude/|\.githooks/|AGENTES\.md$|scripts/(au
 $lista = git ls-files -co --exclude-standard | Where-Object { $_ -notmatch $fora -and (Test-Path $_) }
 $tmp = Join-Path $pacote 'lista.txt'
 [IO.File]::WriteAllLines($tmp, $lista)
-tar -a -c -f (Join-Path $pacote 'faisca.zip') -T $tmp
+& "$env:SystemRoot\System32\tar.exe" -a -c -f (Join-Path $pacote 'faisca.zip') -T $tmp
 if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
 Remove-Item $tmp
 node -e "const fs=require('fs');const c=(JSON.parse(fs.readFileSync('data/db.json','utf8')).config)||{};fs.writeFileSync(process.argv[1],JSON.stringify({config:{pixabayKey:c.pixabayKey||''}}))" (Join-Path $pacote 'config-inicial.json')
@@ -65,3 +65,4 @@ if (Test-Path $exe) { Remove-Item $exe }
 Start-Process -Wait -FilePath "$env:SystemRoot\System32\iexpress.exe" -ArgumentList '/N', '/Q', $sedFile
 Remove-Item $sedFile
 Get-Item $exe, $zip | ForEach-Object { '{0}  {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
+
