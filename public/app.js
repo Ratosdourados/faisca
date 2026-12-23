@@ -315,7 +315,7 @@ function coverBg(m) {
   const c = styleOf(m.styleId)?.bgColors || ['#1b2a44', '#0b1220'];
   return `linear-gradient(135deg, ${c[0]}, ${c[1] || c[0]})`;
 }
-const coverHtml = (m) => { const pv = !m.cover && styleOf(m.styleId)?.preview; return `<span class="cv" style="background:${coverBg(m)}">${m.cover || pv ? `<img src="${esc(m.cover || pv + '.jpg')}" loading="lazy" alt="">` : `<span class="ic">${esc(m.icon || '🎬')}</span>`}</span>`; };
+const coverHtml = (m) => { const pv = !m.cover && (m.preview ? `/api/moldes/${m.id}/still` : styleOf(m.styleId)?.preview); return `<span class="cv" style="background:${coverBg(m)}">${m.cover || pv ? `<img src="${esc(m.cover || pv + '.jpg')}" loading="lazy" alt="" onerror="this.remove()">` : `<span class="ic">${esc(m.icon || '🎬')}</span>`}</span>`; };
 const refreshFormatos = () => { if (S.view === 'formatos') render.formatos(); if (S.view === 'personagens') render.personagens(); };
 const LINK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>';
 
@@ -358,18 +358,25 @@ const ytCover = (s) => `<span class="cv"><img src="${esc(s.preview)}.jpg" loadin
 function ytGallery() {
   const list = ytStyles();
   if (!list.length) return '';
-  return `<div class="h3" style="margin:30px 0 10px">Estilos para YouTube <span class="hint">vídeos narrados de qualquer duração (até 10 min ou mais): roteiro, voz, imagens ou fundo, legendas e thumbnail</span></div>
-  <div class="fgrid">${list.map((s) => `<button class="fcard anim yt" data-yt="${esc(s.id)}">${ytCover(s)}<b>${esc(s.name)}</b><small>${esc(s.about || '')}</small></button>`).join('')}</div>`;
+  const card = (s) => `<button class="fcard anim yt" data-yt="${esc(s.id)}">${ytCover(s)}<b>${esc(s.name)}</b><small>${esc(s.about || '')}</small></button>`;
+  const vid = list.filter((s) => s.media), rest = list.filter((s) => !s.media);
+  return `<div class="h3" style="margin:30px 0 10px">Com vídeos reais <span class="hint">narração sobre vídeos do Pixabay, que trocam a cada 6 segundos mais ou menos; alguns intercalam fotos</span></div>
+  <div class="fgrid">${vid.map(card).join('')}</div>
+  <div class="h3" style="margin:30px 0 10px">Com fotos ou fundo liso <span class="hint">vídeos narrados de qualquer duração (até 10 min ou mais)</span></div>
+  <div class="fgrid">${rest.map(card).join('')}</div>`;
 }
+const MEDIA = [['mix', 'Vídeos e fotos'], ['video', 'Só vídeos'], ['photo', 'Só fotos']];
 function ytFormatDialog(s) {
   if (!s) return;
   const photos = s.bgType === 'stock';
   let kind = 'long';
+  let media = s.media || 'photo';
   const { el, close } = modal('Novo formato para YouTube', `
     <div class="ytprev"><video src="${esc(s.preview)}.mp4" autoplay loop muted playsinline></video></div>
     <div class="h3" style="margin:0">${esc(s.name)}</div>
     <p class="soft" style="margin:0;font-size:12.5px;line-height:1.6">${esc(s.about)}</p>
-    ${photos ? '<p class="hint" id="yfPex" style="margin:0">Este estilo usa fotos de banco de imagens. <b>Para as fotos aparecerem, cole a chave do Pixabay (grátis) em Configurações</b>; sem ela o fundo vira um degradê.</p>' : ''}
+    ${photos ? '<p class="hint" id="yfPex" style="margin:0">Este estilo usa vídeos ou fotos de banco de imagens. <b>Para eles aparecerem, cole a chave do Pixabay (grátis) em Configurações</b>; sem ela o fundo vira um degradê.</p>' : ''}
+    ${photos ? `<div class="f"><span>O que aparece no fundo</span><div class="seg solid" id="yfMedia">${MEDIA.map(([v, l]) => `<button type="button" data-media="${v}" class="${media === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
     <label class="f">Nome do formato<input id="yfName" maxlength="60" value="" placeholder="ex.: Mistérios da história"></label>
     <label class="f">Tema geral do canal <span class="hint">opcional</span><input id="yfNiche" maxlength="200" placeholder="ex.: curiosidades históricas pouco conhecidas"></label>
     <div class="f"><span>Formato do vídeo</span><div class="seg solid" id="yfKind"><button type="button" data-kind="long" class="on">Horizontal · 16:9 (YouTube)</button><button type="button" data-kind="vertical">Vertical · 9:16 (Shorts, Reels, TikTok)</button></div></div>
@@ -380,8 +387,10 @@ function ytFormatDialog(s) {
   const drawDur = () => { const def = kind === 'long' ? 10 : 1; el.querySelector('#yfDur').innerHTML = durs().map(([v, l]) => `<option value="${v}" ${v === def ? 'selected' : ''}>${l}</option>`).join(''); };
   drawDur();
   setTimeout(() => el.querySelector('#yfName').focus(), 60);
-  if (photos) api('/api/config').then((c) => { const h = el.querySelector('#yfPex'); if ((c.pixabayKey || c.pexelsKey) && h) h.textContent = 'Este estilo usa fotos de banco de imagens: a chave já está configurada.'; }).catch(() => {});
+  if (photos) api('/api/config').then((c) => { const h = el.querySelector('#yfPex'); if ((c.pixabayKey || c.pexelsKey) && h) h.remove(); }).catch(() => {});
   el.addEventListener('click', (e) => {
+    const md = e.target.closest('#yfMedia [data-media]');
+    if (md) { media = md.dataset.media; el.querySelectorAll('#yfMedia button').forEach((b) => b.classList.toggle('on', b === md)); return; }
     const k = e.target.closest('#yfKind [data-kind]');
     if (k) { kind = k.dataset.kind; el.querySelectorAll('#yfKind button').forEach((b) => b.classList.toggle('on', b === k)); return drawDur(); }
     const ok = e.target.closest('[data-yfok]');
@@ -389,7 +398,7 @@ function ytFormatDialog(s) {
     const name = el.querySelector('#yfName').value.trim();
     if (!name) { el.querySelector('#yfName').focus(); return toast('Dê um nome ao formato.', true); }
     busy(ok, async () => {
-      const m = await api('/api/moldes', { method: 'POST', body: { name, niche: el.querySelector('#yfNiche').value.trim(), styleId: s.id, icon: '🎬', kind, durationMin: Number(el.querySelector('#yfDur').value), voice: el.querySelector('#yfVoice').value, platforms: kind === 'vertical' ? ['shorts', 'instagram', 'tiktok'] : ['youtube'] } });
+      const m = await api('/api/moldes', { method: 'POST', body: { name, niche: el.querySelector('#yfNiche').value.trim(), styleId: s.id, media: photos ? media : null, icon: '🎬', kind, durationMin: Number(el.querySelector('#yfDur').value), voice: el.querySelector('#yfVoice').value, platforms: kind === 'vertical' ? ['shorts', 'instagram', 'tiktok'] : ['youtube'] } });
       await load.moldes();
       close();
       refreshFormatos();
@@ -404,19 +413,20 @@ function animGallery() {
   const list = animStyles();
   if (!list.length) return '';
   return `<div class="h3" style="margin:30px 0 10px">Estilos de animação <span class="hint">modelos prontos: escolha um, escreva a história e o Faísca faz o vídeo inteiro (roteiro, vozes, música e animação)</span></div>
-  <div class="fgrid">${list.map((s) => `<button class="fcard anim" data-anim="${esc(s.id)}"><span class="cv" style="background:linear-gradient(135deg, ${esc(s.bgColors[0])}, ${esc(s.bgColors[1])})"><span class="ic">${esc(s.icon || '🎬')}</span>${S.moldes.some((m) => m.styleId === s.id) ? '<em class="badge ok">em uso</em>' : ''}</span><b>${esc(s.name.replace(/^Animação /, ''))}</b><small>${esc(s.about || '')}</small></button>`).join('')}</div>`;
+  <div class="fgrid">${list.map((s) => `<button class="fcard anim" data-anim="${esc(s.id)}"><span class="cv" style="background:linear-gradient(135deg, ${esc(s.bgColors[0])}, ${esc(s.bgColors[1])})">${s.preview ? `<img src="${esc(s.preview)}.jpg" loading="lazy" alt="Exemplo do estilo ${esc(s.name)}">` : `<span class="ic">${esc(s.icon || '🎬')}</span>`}${S.moldes.some((m) => m.styleId === s.id) ? '<em class="badge ok">em uso</em>' : ''}</span><b>${esc(s.name.replace(/^Animação /, ''))}</b><small>${esc(s.about || '')}</small></button>`).join('')}</div>`;
 }
 function animFormatDialog(s) {
   if (!s) return;
   const short = s.name.replace(/^Animação /, '');
   let kind = 'vertical';
   const { el, close } = modal(`Novo formato · ${esc(short)}`, `
-    <div class="prodhead"><span class="cv" style="background:linear-gradient(135deg, ${esc(s.bgColors[0])}, ${esc(s.bgColors[1])})"><span class="ic">${esc(s.icon)}</span></span><div class="soft" style="font-size:12.5px;line-height:1.6">${esc(s.about)}<br>A IA escreve a história com personagens e cenários, cada personagem ganha uma voz, a música é composta para o clima da história e a animação é feita do zero neste estilo.</div></div>
+    ${s.preview ? `<div class="ytprev"><img src="${esc(s.preview)}.jpg" alt="Exemplo do estilo"></div>` : ''}
+    <div class="prodhead"><div class="soft" style="font-size:12.5px;line-height:1.6">${esc(s.about)}<br>A IA escreve a história com personagens e cenários, cada personagem ganha uma voz, a música é composta para o clima da história e a animação é feita do zero neste estilo.</div></div>
     <label class="f">Nome do formato<input id="afName" maxlength="60" value="${esc('Histórias em ' + short)}"></label>
     <div class="f"><span>Formato do vídeo</span><div class="seg solid" id="afKind"><button type="button" data-kind="vertical" class="on">Vertical · 9:16 (Shorts, Reels, TikTok)</button><button type="button" data-kind="long">Horizontal · 16:9</button></div></div>
     <label class="f">Duração<select id="afDur">${[[0.5, '30 segundos'], [1, '1 minuto'], [1.5, '1 minuto e meio'], [2, '2 minutos'], [3, '3 minutos']].map(([v, l]) => `<option value="${v}" ${v === 1 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="f">Voz do narrador <span class="hint">os personagens ganham vozes próprias</span><select id="afVoice">${voiceOptions('edge:pt-BR-AntonioNeural')}</select></label>
-    <p class="hint" style="margin:0">Cada vídeo leva uns 20 a 40 minutos: a IA escreve a animação e o Faísca grava quadro a quadro.</p>`,
+    <p class="hint" style="margin:0">A IA escreve a animação e o Faísca grava quadro a quadro: um vídeo de 1 minuto costuma levar de 30 a 40 minutos. Depois de começar, você vê o tempo de cada etapa na aba Upload.</p>`,
     '<button class="btn" data-close>Cancelar</button><button class="btn pri" data-afok>Criar e escrever a história</button>');
   el.addEventListener('click', (e) => {
     const k = e.target.closest('#afKind [data-kind]');
@@ -804,6 +814,7 @@ function produceDialog(m, preset = {}) {
   const { el, close } = modal(esc(m.name), `
     <div class="prodhead">${coverHtml(m)}<div><div class="soft" style="font-size:12.5px;line-height:1.6">${esc(styleOf(m.styleId)?.name || 'história animada')} · ${m.format === '9:16' ? 'vertical 9:16' : 'horizontal 16:9'} · ${durLabel(m.durationMin)}${m.approved === false ? ' · <b>formato ainda não aprovado</b>' : ''}${ref ? `<br>Referência: <b>${esc(ref.title)}</b>` : ''}</div></div></div>
     <label class="f">Prompt do vídeo: o que vai acontecer neste vídeo?<textarea id="pdBrief" rows="4" placeholder="ex.: O capitão encontra um navio abandonado no meio da tempestade e precisa decidir se entra nele.">${esc(preset.brief || '')}</textarea></label>
+    ${ref ? '' : '<label class="f">Link do vídeo de referência <span class="hint">opcional · os 3 títulos e as 3 thumbs saem no modelo dele</span><input id="pdRef" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"></label>'}
     ${styleOf(m.styleId)?.engine === 'estilo' ? `<p class="hint" style="margin:-4px 0 0">Estilo ${esc(styleOf(m.styleId).name.replace(/^Animação /, ''))}: a IA cria os personagens e os cenários da história. Se quiser usar os seus, marque abaixo.</p>` : ''}
     ${ref ? '' : '<label class="chk"><input type="checkbox" id="pdMulti"> Cada linha é um vídeo diferente</label>'}
     <div class="f"><span>Idioma deste vídeo</span>${langPicker(m.language)}</div>
@@ -855,9 +866,11 @@ function produceDialog(m, preset = {}) {
     if (!run) return;
     const brief = $('#pdBrief', el).value.trim();
     if (!brief) { $('#pdBrief', el).focus(); return toast('Escreva o prompt do vídeo.', true); }
+    const link = $('#pdRef', el)?.value.trim() || null;
+    if (link && !/^https?:\/\/\S+$/.test(link)) { $('#pdRef', el).focus(); return toast('Cole um link completo, começando com https://', true); }
     const items = $('#pdMulti', el)?.checked
-      ? brief.split('\n').map((s) => s.trim()).filter(Boolean).map((b) => ({ brief: b }))
-      : [{ brief, reference: ref }];
+      ? brief.split('\n').map((s) => s.trim()).filter(Boolean).map((b) => ({ brief: b, link }))
+      : [{ brief, reference: ref, link }];
     const start = run.dataset.run === '1';
     const characterMap = $$('[data-map]', el).map((s) => ({ from: refChars[+s.dataset.map].name, to: s.value })).filter((x) => x.to);
     const body = { moldeId: m.id, items, start, ...langValue(el), translate: $('#pdTr', el).checked, castIds: [...sets.cast], cenarioIds: [...sets.cen], characterMap, targets: { platforms: t.platforms, channelId: t.platforms.some((k) => S.platforms[k]?.account === 'channel') ? t.channelId : null, profileIds: t.profileIds.filter((id) => t.platforms.includes(profileOf(id)?.platform)) } };
@@ -871,6 +884,141 @@ function produceDialog(m, preset = {}) {
     });
   });
 }
+
+// =====================================================================
+// VOZES: criar (clonar), ouvir e testar
+// =====================================================================
+const vz = { filter: 'pt', rec: null, blob: null, clones: null, out: {} };
+const VZ_READ = 'Oi, tudo bem? Estou gravando a minha voz para usar nos vídeos. Falo com calma, no meu ritmo normal, como se estivesse contando uma história para um amigo. No começo foi difícil, mas hoje eu sei que valeu a pena cada passo.';
+const VZ_LANG = { pt: 'Português', en: 'Inglês', es: 'Espanhol', fr: 'Francês', de: 'Alemão', it: 'Italiano' };
+const vzLang = (v) => String(v.lang || '').slice(0, 2).toLowerCase() || 'outras';
+render.vozes = async () => {
+  if (!$('#vzNew')) $('#v-vozes').innerHTML = '<div class="bar"><div class="h1" style="margin:0">Vozes</div></div><p class="soft"><span class="spin"></span> Carregando as vozes…</p>';
+  await Promise.all([load.voices(), api('/api/clones').then((r) => { vz.clones = r; }).catch(() => { vz.clones = { available: false, voices: [] }; })]);
+  const ready = S.voices.filter((v) => v.provider !== 'clone');
+  const langs = [...new Set(ready.map(vzLang))].sort((a, b) => (b === 'pt') - (a === 'pt') || a.localeCompare(b));
+  if (!langs.includes(vz.filter)) vz.filter = langs[0];
+  const ok = vz.clones.available;
+  $('#v-vozes').innerHTML = `
+  <div class="bar"><div class="h1" style="margin:0">Vozes <small>${S.voices.length}</small></div></div>
+  <div class="vzgrid">
+    <form class="box pad" id="vzNew">
+      <div class="h2" style="margin:0">Criar uma voz</div>
+      ${ok ? `<p class="soft" style="margin:0">Grave ou envie de 10 a 20 segundos de uma pessoa falando sozinha, sem música nem barulho. Use só a sua voz ou a de quem autorizou.</p>
+      <label class="f">Nome da voz<input id="vzName" maxlength="60" placeholder="ex.: Carlos narrador"></label>
+      <label class="f">Idioma<select id="vzLang"><option value="pt">Português</option><option value="en">Inglês</option><option value="es">Espanhol</option></select></label>
+      <div class="vzread"><small>Leia este texto ao gravar</small>${VZ_READ}</div>
+      <div class="row vzrow"><button type="button" class="btn" id="vzRec">● Gravar agora</button><button type="button" class="btn" id="vzFile">Enviar um áudio</button></div>
+      <div id="vzPick" class="hint"></div>
+      <button class="btn pri" id="vzSave" disabled>Criar voz</button>` : '<p class="soft" style="margin:0">O programa que cria vozes (Chatterbox) não está instalado nesta máquina. Na VPS ele já está.</p>'}
+    </form>
+    <div class="box pad" id="vzMine">
+      <div class="h2" style="margin:0">Vozes criadas</div>
+      ${vz.clones.voices.length ? vz.clones.voices.map((v) => vzCard('clone:' + v.id, v.name, VZ_LANG[v.lang] || v.lang, v)).join('') : '<p class="soft" style="margin:0">Nenhuma ainda. A voz que você criar aparece aqui e na lista de vozes dos formatos e personagens.</p>'}
+      <p class="hint" style="margin:0">A voz criada é mais lenta: cada segundo de fala leva uns 20 segundos para ser gerado. Num vídeo de 1 minuto, conte uns 20 minutos só de voz. As vozes prontas levam segundos.</p>
+    </div>
+  </div>
+  <div class="h3" style="margin:28px 0 10px">Vozes prontas</div>
+  <div class="accbar">${langs.map((l) => `<button class="acc ${vz.filter === l ? 'on' : ''}" data-vzlang="${esc(l)}">${esc(VZ_LANG[l] || l)}<small>${ready.filter((v) => vzLang(v) === l).length}</small></button>`).join('')}</div>
+  <div class="vzlist">${ready.filter((v) => vzLang(v) === vz.filter).map((v) => { const [nm, ...r] = v.label.split(' — '); return vzCard(v.id, nm.replace(/^[a-z]{2}-[A-Z]{2}-/, '').replace(/(Multilingual)?Neural$/, ''), [v.lang, ...r].filter(Boolean).join(' · ')); }).join('')}</div>`;
+  vzPicked();
+};
+function vzCard(id, name, sub, clone = null) {
+  const o = vz.out[id];
+  return `<div class="vzcard" data-voice="${esc(id)}"><div class="vzt"><b>${esc(name)}</b><small>${esc(sub || '')}</small></div>
+    ${clone ? `<audio controls preload="none" src="/api/clones/${encodeURIComponent(clone.id)}/audio" title="Gravação original"></audio><textarea data-vztext rows="2" aria-label="Texto para testar">${esc(o?.text || 'Olá! Esta é a minha voz falando no Faísca.')}</textarea>` : ''}
+    <div class="row vzrow"><button type="button" class="btn sm" data-vzsay ${o?.busy ? 'disabled' : ''}>${o?.busy ? '<span class="spin"></span> Gerando…' : clone ? 'Falar este texto' : '▶ Ouvir'}</button><button type="button" class="btn sm" data-vzuse data-pop="vz">Usar num formato</button>${clone ? `<button type="button" class="btn sm ghost" data-vzdel="${esc(clone.id)}">Apagar</button>` : ''}</div>
+    ${o?.url ? `<audio controls src="${esc(o.url)}"></audio>` : ''}</div>`;
+}
+function vzPicked(msg = '') {
+  const el = $('#vzPick');
+  if (!el) return;
+  if (vz.rec) return;
+  el.innerHTML = vz.blob ? `<audio controls src="${URL.createObjectURL(vz.blob)}"></audio>` : esc(msg);
+  $('#vzSave').disabled = !vz.blob;
+}
+async function vzRecord(btn) {
+  if (vz.rec) return vz.rec.stop();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); } catch { return toast('Não consegui usar o microfone. Permita o acesso no navegador ou envie um áudio.', true); }
+  const rec = new MediaRecorder(stream);
+  const parts = [];
+  const t0 = Date.now();
+  vz.rec = rec;
+  vz.blob = null;
+  $('#vzSave').disabled = true;
+  btn.classList.add('danger');
+  const tick = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    btn.textContent = `■ Parar (${s} s)`;
+    const el = $('#vzPick');
+    if (el) el.textContent = s < 10 ? 'Gravando… fale pelo menos 10 segundos.' : 'Já dá para parar. Aos 20 segundos eu paro sozinho.';
+    if (s >= 20 && rec.state === 'recording') rec.stop();
+  }, 250);
+  rec.ondataavailable = (ev) => parts.push(ev.data);
+  rec.onstop = () => {
+    clearInterval(tick);
+    stream.getTracks().forEach((t) => t.stop());
+    vz.rec = null;
+    btn.classList.remove('danger');
+    btn.textContent = '● Gravar de novo';
+    const long = Date.now() - t0 >= 8000;
+    if (long) vz.blob = new Blob(parts, { type: rec.mimeType });
+    vzPicked(long ? '' : 'Ficou curto: grave pelo menos 10 segundos.');
+  };
+  rec.start();
+}
+const vzDraw = (id) => { if (S.view !== 'vozes') return; const c = $$('#v-vozes [data-voice]').find((x) => x.dataset.voice === id); if (!c) return; const cl = id.startsWith('clone:') && vz.clones.voices.find((v) => 'clone:' + v.id === id); const d = document.createElement('div'); d.innerHTML = vzCard(id, $('b', c).textContent, $('small', c).textContent, cl || null); c.replaceWith(d.firstElementChild); };
+$('#v-vozes').addEventListener('click', async (e) => {
+  const lg = e.target.closest('[data-vzlang]');
+  if (lg) { vz.filter = lg.dataset.vzlang; return render.vozes(); }
+  if (e.target.id === 'vzRec') return vzRecord(e.target);
+  if (e.target.id === 'vzFile') {
+    const f = await pickFile('audio/*,video/*');
+    if (!f) return;
+    if (f.size > 25 * 1024 * 1024) return toast('Arquivo grande demais: envie só um trecho de até 20 segundos.', true);
+    vz.blob = f;
+    return vzPicked();
+  }
+  const card = e.target.closest('[data-voice]');
+  if (!card) return;
+  const id = card.dataset.voice;
+  if (e.target.closest('[data-vzsay]')) {
+    const text = $('[data-vztext]', card)?.value.trim() || 'Olá! Esta é uma amostra da minha voz. Eu posso narrar o seu próximo vídeo.';
+    try {
+      const t = await api('/api/voices/speak', { method: 'POST', body: { voice: id, text } });
+      vz.out[id] = { busy: true, text };
+      vzDraw(id);
+      const tick = async () => {
+        const cur = await api('/api/tasks/' + t.id).catch((er) => ({ status: 'erro', error: er.message }));
+        if (cur.status === 'rodando') return setTimeout(tick, 1000);
+        vz.out[id] = cur.status === 'ok' ? { url: cur.result.url, text } : { text };
+        vzDraw(id);
+        if (cur.status !== 'ok') return toast(cur.error || 'Não consegui gerar a fala.', true);
+        if (S.view === 'vozes') $$('#v-vozes [data-voice]').find((x) => x.dataset.voice === id)?.querySelector('audio:last-child')?.play().catch(() => {});
+      };
+      setTimeout(tick, 800);
+    } catch (er) { toast(er.message, true); }
+    return;
+  }
+  const use = e.target.closest('[data-vzuse]');
+  if (use) return pickFormato(use, async (m) => { try { await api('/api/moldes/' + m.id, { method: 'PUT', body: { voice: id } }); await load.moldes(); toast(`O formato “${m.name}” agora usa esta voz.`); } catch (er) { toast(er.message, true); } });
+  const del = e.target.closest('[data-vzdel]');
+  if (del && confirm('Apagar esta voz? Formatos e personagens que usam ela vão precisar de outra.')) return busy(del, async () => { await api('/api/clones/' + encodeURIComponent(del.dataset.vzdel), { method: 'DELETE' }); await render.vozes(); });
+});
+$('#v-vozes').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#vzName').value.trim();
+  if (!name) { $('#vzName').focus(); return toast('Dê um nome para a voz.', true); }
+  if (!vz.blob) return toast('Grave ou envie o áudio primeiro.', true);
+  busy($('#vzSave'), async () => {
+    const audio = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(vz.blob); });
+    await api('/api/clones', { method: 'POST', body: { name, audio, lang: $('#vzLang').value } });
+    vz.blob = null;
+    toast('Voz criada. Ela já aparece nos formatos e personagens.');
+    await render.vozes();
+  });
+});
 
 // =====================================================================
 // PERFIS (Instagram, Facebook, TikTok) — conexão de verdade
@@ -1062,7 +1210,18 @@ function etaText(p) {
   if (p.status === 'na fila') return `⏱ ${e.wait > 30 ? `começa em uns ${mins(e.wait)} · ` : ''}pronto por volta das ${at}${first}`;
   return `⏱ faltam uns ${mins(e.sec)} · pronto por volta das ${at}${e.late ? ' · esta etapa está demorando mais que o normal' : first}`;
 }
-const PHASE_LBL = { escrita: 'Animação · a IA está escrevendo', conferência: 'Animação · conferindo', gravação: 'Animação · gravando os quadros', junção: 'Animação · juntando imagem e som' };
+// Etapa por etapa: o que já foi (tempo real), a atual (quanto falta) e as próximas.
+const etaOpen = new Set();
+const secs = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : mins(s));
+function etaBox(p) {
+  const e = p.eta;
+  if (!e?.steps?.length) return '';
+  const active = ACTIVE.includes(p.status);
+  const open = active || etaOpen.has(p.id);
+  const row = (s) => `<li class="${s.state}"><i></i><span>${esc(s.name)}</span><b>${s.state === 'feito' ? (s.spent ? `levou ${secs(s.spent)}` : 'pronto') : s.state === 'agora' ? `faltam uns ${secs(s.sec)}` : `uns ${secs(s.sec)}`}</b></li>`;
+  return `<div class="etahead"><span>${etaText(p)}</span>${active ? '' : `<button class="link" data-etatoggle>${open ? 'esconder etapas' : 'ver etapa por etapa'}</button>`}</div>${open ? `<ol class="etasteps">${e.steps.map(row).join('')}<li class="total"><i></i><span>${active ? 'Vídeo inteiro' : 'Total deste vídeo'}</span><b>${active ? `${mins(e.spent + e.sec)} no total` : `uns ${mins(e.sec)}`}</b></li></ol>` : ''}`;
+}
+const PHASE_LBL = { escrita: 'Animação · a IA está escrevendo', conferência: 'Animação · conferindo', gravação: 'Animação · gravando os quadros', junção: 'Animação · juntando imagem e som', opções: 'Criando 3 títulos e 3 thumbs' };
 function stageOf(p) {
   if (p.status === 'rascunho') return p.moldeId ? ['Pronto pra começar', null] : ['Escolha um formato', null];
   if (p.status === 'na fila') return ['Esperando a vez...', 0];
@@ -1072,10 +1231,52 @@ function stageOf(p) {
   return [lbl, p.stageProgress || 0];
 }
 function thumbOf(p) {
-  if (p.thumb) return `<img src="${p.thumb}?v=${p.renderedAt || ''}" alt="">`;
+  if (p.thumb) return `<img src="${p.thumb}?v=${p.thumbAt || p.renderedAt || ''}" alt="">`;
   if (p.reference?.thumbnail) return `<img src="${esc(p.reference.thumbnail)}" alt="">`;
   return esc((p.title || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase());
 }
+// 3 títulos e 3 thumbs no modelo do vídeo de referência: um clique escolhe.
+const makingOpts = (p) => [...TASKS.values()].find((t) => t.projectId === p.id && t.status === 'rodando');
+function optsHtml(p) {
+  const o = p.options;
+  const busyT = makingOpts(p);
+  const ref = o?.ref;
+  return `${o ? `<div class="h3" style="margin:0">Escolha o título ${ref?.title ? `<span class="hint">no modelo de “${esc(ref.title.slice(0, 80))}”</span>` : ''}</div>
+    <div class="optt">${o.titles.map((t, i) => `<button type="button" class="${o.title === i && p.title === t ? 'on' : ''}" data-opttitle="${i}"><i></i><span>${esc(t)}</span></button>`).join('')}</div>
+    ${o.thumbs.length ? `<div class="h3" style="margin:0">Escolha a thumb</div><div class="optb">${o.thumbs.map((t, i) => `<button type="button" class="${o.thumb === i ? 'on' : ''}" data-optthumb="${i}" title="${esc(t.idea)}"><img src="${esc(t.file)}" alt="Opção ${i + 1}"></button>`).join('')}</div>` : ''}` : '<div class="h3" style="margin:0">3 títulos e 3 thumbs</div>'}
+    <div class="optref"><input data-optlink inputmode="url" aria-label="Link do vídeo de referência" placeholder="${ref && !ref.fromFormat ? 'Outro link de referência (opcional)' : 'Link do vídeo de referência'}"><button type="button" class="btn sm" data-optgo ${busyT ? 'disabled' : ''}>${busyT ? '<span class="spin"></span> Criando…' : o ? 'Gerar outras 3' : 'Criar opções'}</button></div>`;
+}
+async function optsClick(e, p, redraw) {
+  const t = e.target.closest('[data-opttitle]'), b = e.target.closest('[data-optthumb]'), g = e.target.closest('[data-optgo]');
+  if (t || b) {
+    try { Object.assign(p, await api(`/api/projects/${p.id}/options/pick`, { method: 'POST', body: t ? { title: +t.dataset.opttitle } : { thumb: +b.dataset.optthumb } })); } catch (er) { toast(er.message, true); }
+    redraw(p);
+    return true;
+  }
+  if (!g) return false;
+  const url = g.parentElement.querySelector('[data-optlink]').value.trim();
+  try {
+    const task = await api(`/api/projects/${p.id}/options`, { method: 'POST', body: { url } });
+    watchTask(task, async () => { await load.projects(); const np = S.projects.find((x) => x.id === p.id); if (np) redraw(np); toast('Novas opções prontas.'); });
+    redraw(p);
+    toast('Criando as opções. Leva uns 5 minutos.');
+  } catch (er) { toast(er.message, true); }
+  return true;
+}
+function optsDialog(p) {
+  const { el, close } = modal('Título e thumb', `<div class="opts">${optsHtml(p)}</div>`, '<button class="btn" data-own style="margin-right:auto">Enviar minha imagem</button><button class="btn pri" data-close>Pronto</button>', { wide: true });
+  el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-own]')) {
+      const file = await pickFile('image/*');
+      if (!file) return;
+      try { await api(`/api/projects/${p.id}/thumb?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }); toast('Thumbnail trocada.'); close(); refreshProjects(); } catch (er) { toast(er.message, true); }
+      return;
+    }
+    if (e.target.closest('[data-close]')) return refreshProjects();
+    await optsClick(e, p, (np) => { p = np; $('.opts', el).innerHTML = optsHtml(np); });
+  });
+}
+
 // Vídeo novo pronto: o dono assiste e aprova, ou pede ajustes com um prompt.
 function approvalCard(p) {
   const m = moldeOf(p.moldeId);
@@ -1085,27 +1286,45 @@ function approvalCard(p) {
       <div class="t">${esc(p.title)}</div>
       <div class="m">${m ? `${esc(m.icon || '')} ${esc(m.name)} · ` : ''}${dur(p.durationSec)}${p.revisions?.length ? ` · ${p.revisions.length} ajuste(s)` : ''}</div>
       <p class="hint" style="margin:0">Assista e confira: movimentos fluidos, troca de câmera, silhueta dos personagens, detalhes das cenas, roteiro e vozes.</p>
+      <div class="opts">${optsHtml(p)}</div>
       <textarea data-fb rows="3" placeholder="Quer mudar algo? Escreva o ajuste. ex.: o capitão precisa falar mais bravo, menos cenas no convés, final com reviravolta…"></textarea>
       <div class="row"><button class="btn" data-act="revise">↻ Refazer com este prompt</button><button class="btn pri" data-act="approve">✓ Aprovar</button></div>
       ${p.revisions?.length ? `<div class="mut" style="font-size:12px">Último pedido: “${esc(p.revisions[p.revisions.length - 1].feedback)}”</div>` : ''}
     </div></div>`;
 }
+// Só mexe na página se o conteúdo mudou.
+function setHtml(el, html) { if (el._html !== html) { el._html = html; el.innerHTML = html; } }
 function renderProducao() {
   const review = S.projects.filter((p) => p.status === 'revisão');
   const list = inProd().filter((p) => p.status !== 'revisão');
-  const head = review.length ? `<div class="h3" style="margin:0 0 10px">Esperando sua aprovação <small>${review.length}</small></div>${review.map(approvalCard).join('')}${list.length ? '<div class="h3" style="margin:22px 0 10px">Em produção</div>' : ''}` : '';
-  $('#upBody').innerHTML = (!list.length && review.length) ? head : head + (list.length ? `<div>${list.map((p) => {
+  const body = $('#upBody');
+  if (!$('#rvBox')) body.innerHTML = '<div id="rvBox"></div><div id="pdBox"></div>';
+  // cada vídeo em aprovação é redesenhado só quando ele muda (não corta o vídeo que está tocando)
+  const rv = $('#rvBox');
+  if (rv.dataset.ids !== review.map((p) => p.id).join()) {
+    rv.dataset.ids = review.map((p) => p.id).join();
+    rv.innerHTML = review.length ? `<div class="h3" style="margin:0 0 10px">Esperando sua aprovação <small>${review.length}</small></div>${review.map((p) => `<div data-rv="${p.id}"></div>`).join('')}` : '';
+  }
+  for (const p of review) {
+    const slot = $(`[data-rv="${p.id}"]`);
+    const key = p.id + p.renderedAt;
+    if (slot.dataset.key !== key) { slot.dataset.key = key; slot.innerHTML = approvalCard(p); }
+    else { const o = $('.opts', slot); if (!o.contains(document.activeElement)) setHtml(o, optsHtml(p)); $('.t', slot).textContent = p.title; }
+  }
+  const head = review.length && list.length ? '<div class="h3" style="margin:22px 0 10px">Em produção</div>' : '';
+  setHtml($('#pdBox'), (!list.length && review.length) ? '' : head + (list.length ? `<div>${list.map((p) => {
     const m = moldeOf(p.moldeId);
     const [lbl, pct] = stageOf(p);
     const busyNow = ACTIVE.includes(p.status);
     return `<div class="prow" data-pid="${p.id}">
       <div class="th">${thumbOf(p)}</div>
-      <div><div class="t">${esc(p.title)}</div><div class="m">${m ? platChips(targetsOf(p).platforms) : ''}${p.brief ? 'prompt próprio' : p.reference ? `${esc(p.reference.channelTitle)} · ${compact(p.reference.views)}` : p.hasManualScript ? 'roteiro próprio' : 'tema livre'}${p.lang ? ` · ${esc(p.lang.language)}` : ''}</div></div>
+      <div><div class="t">${esc(p.title)}</div><div class="m">${m ? platChips(targetsOf(p).platforms) : ''}${p.brief ? 'prompt próprio' : p.reference ? esc([p.reference.channelTitle, p.reference.views != null ? compact(p.reference.views) : ''].filter(Boolean).join(' · ') || 'com referência') : p.hasManualScript ? 'roteiro próprio' : 'tema livre'}${p.lang ? ` · ${esc(p.lang.language)}` : ''}</div></div>
       <button class="pillbtn moldebtn" data-pop="pcfg" ${busyNow || p.status === 'na fila' ? 'disabled' : ''}><span class="nm">${m ? `${esc(m.icon || '')} ${esc(m.name)}` : 'Escolha um formato'}</span><span class="caret">▾</span></button>
-      <div><div class="stage"><span>${lbl}</span>${pct != null && busyNow ? `<span class="pct">${pct}%</span>` : ''}</div>${pct != null ? `<div class="track"><div style="width:${busyNow ? Math.max(3, pct) : 0}%"></div></div>` : ''}<div class="mut" data-eta="${p.id}" style="font-size:11.5px;margin-top:5px">${etaText(p)}</div>${p.error ? `<div class="err">${esc(p.error)}</div>` : ''}</div>
+      <div><div class="stage"><span>${lbl}</span>${pct != null && busyNow ? `<span class="pct">${pct}%</span>` : ''}</div>${pct != null ? `<div class="track"><div style="width:${busyNow ? Math.max(3, pct) : 0}%"></div></div>` : ''}${p.error ? `<div class="err">${esc(p.error)}</div>` : ''}</div>
       <div class="acts">${['rascunho', 'erro'].includes(p.status) ? `<button class="play" data-act="start" title="Produzir">${ICON.play}</button>` : busyNow ? '<span class="spin mut"></span>' : ''}${!busyNow ? '<button class="btn xs ghost" data-act="remove">✕ Remover</button>' : ''}</div>
+      <div class="etabox" data-eta="${p.id}">${etaBox(p)}</div>
     </div>`;
-  }).join('')}</div>` : `<div class="empty"><b>Nada em produção</b>Abra um formato na aba Formatos, escreva o prompt e produza. Ou clique em “+ Adicionar vídeo”.</div>`);
+  }).join('')}</div>` : `<div class="empty"><b>Nada em produção</b>Abra um formato na aba Formatos, escreva o prompt e produza. Ou clique em “+ Adicionar vídeo”.</div>`));
 }
 function renderFila() {
   const list = S.showOut ? outQueue() : inQueue();
@@ -1116,7 +1335,7 @@ function renderFila() {
     const sl = p.scheduledFor ? slotText(p.scheduledFor) : null;
     const posted = new Set(p.postedTo || []);
     return `<div class="qcard ${m?.format === '9:16' ? 'vert' : ''}" data-pid="${p.id}">
-      <div class="inner"><div class="th">${p.thumb ? `<img src="${p.thumb}?v=${p.renderedAt || ''}" alt="">` : ''}<span class="dur">${dur(p.durationSec)}</span></div>
+      <div class="inner"><div class="th">${p.thumb ? `<img src="${p.thumb}?v=${p.thumbAt || p.renderedAt || ''}" alt="">` : ''}<span class="dur">${dur(p.durationSec)}</span></div>
       <div class="who"><div class="av">${ch?.thumbnail ? `<img src="${esc(ch.thumbnail)}">` : esc(m?.icon || '🎬')}</div><div><div class="t">${esc(p.title)}</div><div class="m">${platChips(tg.platforms)}${esc(m?.name || 'sem formato')}${tg.yt && !ch ? ' · <span style="color:var(--down)">sem canal vinculado</span>' : ''}</div>
       ${sl ? `<button class="link sched" data-pop="slot">Programado • sai <b>${sl.day} ⌄</b> às <b>${sl.hour} ⌄</b></button>` : ''}</div></div></div>
       ${tg.profiles.length ? `<div class="postto">${tg.profiles.map((x) => {
@@ -1126,7 +1345,7 @@ function renderFila() {
         if (x.connected) return `<button class="pchip big ${x.platform}" data-social="${x.id}" title="${esc(s?.error || 'Postar agora neste perfil')}">${s?.status === 'erro' ? '⚠ ' : '▲ '}Postar em ${esc(x.handle || x.name)}</button>`;
         return `<button class="pchip big ${x.platform}" data-posted="${x.id}" title="Perfil não conectado: baixe, poste e clique aqui">${esc(PLAT_IC[x.platform])} ${esc(x.handle || x.name)}</button>`;
       }).join('')}</div>${tg.profiles.map((x) => p.social?.[x.id]?.status === 'erro' ? `<div class="err">${esc(x.handle || x.name)}: ${esc(p.social[x.id].error)}</div>` : p.social?.[x.id]?.note ? `<div class="mut" style="font-size:11.5px">${esc(x.handle || x.name)}: ${esc(p.social[x.id].note)}</div>` : '').join('')}` : ''}
-      <div class="tools"><button class="btn xs" data-act="thumb">Trocar thumb</button><button class="btn xs" data-act="open">Abrir no Explorer</button><button class="btn xs" data-act="seo">Editar SEO</button><button class="btn xs" data-pop="dl">⤓ Baixar</button></div>
+      <div class="tools"><button class="btn xs" data-act="thumb">Título e thumb</button><button class="btn xs" data-act="open">Abrir no Explorer</button><button class="btn xs" data-act="seo">Editar SEO</button><button class="btn xs" data-pop="dl">⤓ Baixar</button></div>
       ${p.error ? `<div class="err">${esc(p.error)}</div>` : ''}
       <div class="foot">${S.showOut ? '<button class="link" data-act="requeue">Voltar pra fila</button>' : '<button class="link" data-act="unqueue">Tirar da fila</button>'}${tg.yt ? `<button class="btn pri" data-act="upload" ${p.status === 'enviando' ? 'disabled' : ''}>${p.status === 'enviando' ? '<span class="spin"></span> Enviando' : 'Upload no YouTube'}</button>` : '<button class="btn pri" data-pop="dl">⤓ Baixar para postar</button>'}</div>
     </div>`;
@@ -1137,7 +1356,7 @@ function renderAgendados() {
   $('#upBody').innerHTML = list.length ? `<div class="qgrid">${list.map((p) => {
     const at = p.upload?.publishAt;
     const sl = at ? slotText(at) : null;
-    return `<div class="qcard" data-pid="${p.id}"><div class="th">${p.thumb ? `<img src="${p.thumb}?v=${p.renderedAt || ''}" alt="">` : ''}<span class="dur">${dur(p.durationSec)}</span></div>
+    return `<div class="qcard" data-pid="${p.id}"><div class="th">${p.thumb ? `<img src="${p.thumb}?v=${p.thumbAt || p.renderedAt || ''}" alt="">` : ''}<span class="dur">${dur(p.durationSec)}</span></div>
       <div class="who"><div class="av">${esc(moldeOf(p.moldeId)?.icon || '🎬')}</div><div><div class="t">${esc(p.title)}</div><div class="m">${esc(p.upload?.channelTitle || '')}</div></div></div>
       <div class="foot">${p.status === 'agendado' && sl ? `<span class="badge">Agendado · ${sl.day} às ${sl.hour}</span>` : '<span class="badge ok">Publicado</span>'}<span style="display:flex;gap:6px"><button class="btn sm" data-pop="dl">⤓ Baixar</button><a class="btn sm" href="${esc(p.upload?.url)}" target="_blank">Ver no YouTube ↗</a></span></div></div>`;
   }).join('')}</div>` : '<div class="empty"><b>Nenhum vídeo agendado</b>Depois do upload, os vídeos com horário futuro ficam aqui até serem publicados.</div>';
@@ -1195,6 +1414,10 @@ $('#v-upload').addEventListener('click', async (e) => {
       setTimeout(poll, 2500);
     });
   }
+  const et = e.target.closest('[data-etatoggle]');
+  if (et) { const box = et.closest('[data-eta]'); const id = box.dataset.eta; etaOpen.has(id) ? etaOpen.delete(id) : etaOpen.add(id); return setHtml(box, etaBox(S.projects.find((x) => x.id === id))); }
+  const oc = e.target.closest('.opts') && e.target.closest('[data-pid]');
+  if (oc && await optsClick(e, S.projects.find((x) => x.id === oc.dataset.pid), (np) => { const i = S.projects.findIndex((x) => x.id === np.id); if (i >= 0) S.projects[i] = np; if (S.view === 'upload' && S.upTab === 'producao') { document.activeElement?.blur(); renderProducao(); } })) return;
   const ap = e.target.closest('[data-act="approve"],[data-act="revise"]');
   if (ap) {
     const card = ap.closest('[data-pid]');
@@ -1238,13 +1461,7 @@ $('#v-upload').addEventListener('click', async (e) => {
       if (m) m.onclick = async () => { closePop(); await api(`/api/projects/${pid}/unqueue`, { method: 'POST' }); toast('Tirado da fila.'); refreshProjects(); };
       return;
     }
-    if (act === 'thumb') {
-      const file = await pickFile('image/*');
-      if (!file) return;
-      await api(`/api/projects/${pid}/thumb?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file });
-      toast('Thumbnail trocada.');
-      return refreshProjects();
-    }
+    if (act === 'thumb') return optsDialog(p);
     if (act === 'upload') return busy(el, async () => { const r = await api(`/api/projects/${pid}/upload`, { method: 'POST', body: {} }); toast('Enviado! ' + r.url + (r.thumbWarning ? ' · ' + r.thumbWarning : '')); await refreshProjects(); });
     if (act === 'slot') {
       const cur = p.scheduledFor ? ymd(new Date(p.scheduledFor)) + 'T' + new Date(p.scheduledFor).toTimeString().slice(0, 5) : '';
@@ -1279,7 +1496,7 @@ function seoDialog(p) {
   const k = p.pkg || {};
   const { el, close } = modal('Editar SEO', `
     <div style="display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:18px">
-      <div><video src="${p.video}?v=${p.renderedAt || ''}" controls preload="metadata" style="width:100%;border-radius:10px;background:#000"></video>${p.thumb ? `<img src="${p.thumb}?v=${p.renderedAt || ''}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}
+      <div><video src="${p.video}?v=${p.renderedAt || ''}" controls preload="metadata" style="width:100%;border-radius:10px;background:#000"></video>${p.thumb ? `<img src="${p.thumb}?v=${p.thumbAt || p.renderedAt || ''}" style="width:100%;border-radius:10px;margin-top:8px">` : ''}
         <div style="display:flex;gap:6px;margin-top:8px"><a class="btn xs" href="${p.video}" download>Baixar vídeo</a>${p.thumb ? `<a class="btn xs" href="${p.thumb}" download>Baixar thumb</a>` : ''}</div></div>
       <form id="seoF" style="display:flex;flex-direction:column;gap:12px">
         <label class="f">Título <span class="hint" id="tc">${(k.title || '').length}/100</span><input name="title" maxlength="100" value="${esc(k.title)}"></label>
@@ -1317,10 +1534,11 @@ setInterval(async () => {
   if (openPop || $('.modal-bg')) return; // não atrapalha quem está editando
   try { await load.projects(); } catch { return; } // servidor fora do ar por um instante: tenta de novo no próximo ciclo
   const sig = S.projects.map((p) => p.id + p.status + (p.stageProgress || 0) + (p.phase || '') + (p.scheduledFor || '')).join();
-  for (const p of S.projects) { const el = $(`[data-eta="${p.id}"]`); if (el) el.textContent = etaText(p); }
+  for (const p of S.projects) { const el = $(`[data-eta="${p.id}"]`); if (el) setHtml(el, etaBox(p)); }
   if (sig !== lastSig) {
     lastSig = sig;
-    if (S.view === 'upload') { await load.status(); render.upload(); }
+    const playing = $$('#rvBox video').some((v) => !v.paused);
+    if (S.view === 'upload') { await load.status(); if (S.upTab === 'producao' && $('#rvBox') && (playing || $('#rvBox').contains(document.activeElement))) renderProducao(); else render.upload(); }
   }
 }, 2000);
 
@@ -1519,10 +1737,8 @@ render.config = async () => {
     <div class="row" style="margin-top:-4px"><button type="button" class="btn sm" id="cfgPixTest">Testar chave do Pixabay</button><span class="mut" id="cfgPixOut" style="font-size:12px"></span></div>
     <h3>Opcionais</h3>
     <div class="grid2">${inp('elevenlabsKey', 'ElevenLabs: vozes premium')}${inp('openaiKey', 'OpenAI: vozes TTS')}</div>
-    <h3>Vozes clonadas</h3>
-    <p class="mut" style="font-size:12px;margin-top:-4px">Envie de 8 a 20 segundos de alguém falando sozinho, sem música (pode ser gravado no celular). A voz aparece na lista de vozes dos formatos e personagens como “voz clonada”. Roda no Chatterbox, grátis e sem placa de vídeo, mas é <b>lento</b>: cada frase leva dezenas de segundos, então um vídeo de 1 minuto pode levar uns 20 a 40 minutos de voz.</p>
-    <div id="clList" class="mut" style="font-size:12.5px">Carregando…</div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><input id="clName" placeholder="Nome da voz (ex.: Carlos narrador)" style="flex:1;min-width:180px"><input type="file" id="clFile" accept="audio/*,video/*" style="flex:1;min-width:180px"><button type="button" class="btn sm" id="clAdd">Clonar voz</button></div>
+    <h3>Vozes</h3>
+    <p class="mut" style="font-size:12px;margin-top:-4px">Criar, ouvir e apagar vozes agora fica na aba <a href="#vozes">Vozes</a>.</p>
     <h3>VoiceStudio · vozes locais e clonagem</h3>
     <div class="grid2">${inp('voicestudioUrl', 'Endereço do VoiceStudio')}${inp('voicestudioKey', 'Chave da API (só se você ativou uma)')}</div>
     <p class="mut" style="font-size:12px">Com o app VoiceStudio aberto, as vozes e os clones salvos nele aparecem na lista de vozes dos formatos como “VoiceStudio”. Roda no seu PC, sem custo por uso.</p>
@@ -1532,29 +1748,6 @@ render.config = async () => {
   <div class="h2 rise" id="aparencia">Aparência <span class="mut" style="font-weight:400;font-size:12.5px">cores e degradês do app</span></div>
   <div class="box pad rise" id="appearance"></div></div>`;
   renderAppearance();
-  const clLoad = async () => {
-    const r = await api('/api/clones').catch(() => null);
-    const el = $('#clList');
-    if (!el || !r) return;
-    if (!r.available) { el.textContent = 'O motor da voz clonada (Chatterbox) não está instalado nesta máquina.'; $('#clAdd').disabled = true; return; }
-    el.innerHTML = r.voices.length ? r.voices.map((v) => `<div class="row" style="gap:10px;align-items:center;margin:4px 0"><b style="color:var(--ink);min-width:110px">${esc(v.name)}</b><audio controls preload="none" src="/api/clones/${encodeURIComponent(v.id)}/audio" style="height:30px"></audio><button type="button" class="btn sm" data-cldel="${esc(v.id)}">Apagar</button></div>`).join('') : 'Nenhuma voz clonada ainda.';
-    el.querySelectorAll('[data-cldel]').forEach((b) => (b.onclick = () => busy(b, async () => {
-      if (!confirm('Apagar esta voz clonada? Formatos e personagens que usam ela vão precisar de outra voz.')) return;
-      await api('/api/clones/' + encodeURIComponent(b.dataset.cldel), { method: 'DELETE' });
-      clLoad();
-    })));
-  };
-  clLoad();
-  $('#clAdd').onclick = (e) => busy(e.target, async () => {
-    const f = $('#clFile').files[0];
-    if (!f) return toast('Escolha o arquivo de áudio com a voz.');
-    if (f.size > 25 * 1024 * 1024) return toast('Arquivo grande demais: envie só um trecho de até 20 segundos.');
-    const audio = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
-    await api('/api/clones', { method: 'POST', body: { name: $('#clName').value, audio } });
-    $('#clName').value = ''; $('#clFile').value = '';
-    toast('Voz clonada salva. Ela já aparece na lista de vozes.');
-    clLoad();
-  });
   $('#cfgPixTest').onclick = (e) => busy(e.target, async () => {
     const out = $('#cfgPixOut');
     out.textContent = '';

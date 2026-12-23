@@ -15,6 +15,7 @@ import * as jobs from './lib/jobs.js';
 import * as kiwify from './lib/kiwify.js';
 import * as claudeCode from './lib/claudecode.js';
 import * as eta from './lib/eta.js';
+import * as opcoes from './lib/opcoes.js';
 import * as animate from './lib/animate.js';
 import { PLATFORMS, PROFILE_PLATFORMS, cleanPlatforms, maxMinutes } from './lib/platforms.js';
 import { allStyles, sanitizeStyle, getStyle } from './lib/styles.js';
@@ -63,6 +64,24 @@ app.delete('/api/clones/:id', (req, res) => { clone.remove(req.params.id); res.j
 app.get('/api/clones/:id/audio', (req, res) => {
   const f = path.join(clone.VOZES_DIR, path.basename(req.params.id) + '.wav');
   fs.existsSync(f) ? res.sendFile(f) : res.status(404).end();
+});
+// Teste de uma voz na aba Vozes: roda em segundo plano (a clonada leva minutos) e devolve o endereço do áudio.
+app.post('/api/voices/speak', (req, res) => {
+  const voice = String(req.body?.voice || '');
+  const text = String(req.body?.text || '').trim().slice(0, 600);
+  if (!voice || !text) return res.status(400).json({ error: 'Escreva o texto para ouvir.' });
+  const dir = path.join(store.UPLOADS_DIR, 'voicetest');
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of fs.readdirSync(dir)) if (/^fala_/.test(f) && Date.now() - fs.statSync(path.join(dir, f)).mtimeMs > 864e5) fs.rmSync(path.join(dir, f), { force: true });
+  const base = path.join(dir, `fala_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`);
+  res.json(storyRoutes.startTask('voz', 'Gerando a fala de teste', async (step) => {
+    step(voice.startsWith('clone:') ? 'A voz clonada é lenta: pode levar alguns minutos…' : 'Gerando…');
+    try {
+      await tts.synth(voice, text, base + '.wav', Number(req.body?.rate) || 0);
+      await ffmpeg(['-i', base + '.wav', '-c:a', 'aac', '-b:a', '128k', base + '.m4a']);
+    } finally { for (const e of ['.wav', '.words.json', '.txt']) fs.rmSync(base + e, { force: true }); }
+    return { url: `/files/voicetest/${path.basename(base)}.m4a` };
+  }));
 });
 // Fala um texto avulso numa voz clonada e devolve em m4a (o Ultron usa pelo Signal). Lento: ~20 s por segundo de fala.
 app.post('/api/clones/:id/falar', async (req, res) => {
@@ -164,6 +183,7 @@ function pickFormato(b, prev = {}) {
   if (has('castIds')) m.castIds = ids(b.castIds).filter((id) => store.get('characters', id)).slice(0, 8);
   if (has('cenarioIds')) m.cenarioIds = ids(b.cenarioIds).filter((id) => store.get('cenarios', id)).slice(0, 12);
   for (const [k, n] of [['scriptGuide', 4000], ['animationGuide', 4000]]) if (has(k)) m[k] = STR(b[k], n);
+  if (has('media')) m.media = ['photo', 'mix', 'video'].includes(b.media) ? b.media : null; // fundo: fotos, vídeos e fotos, ou vídeos
   if (has('translate')) m.translate = b.translate !== false && b.translate !== 'false';
   const kind = has('kind') ? (b.kind === 'vertical' ? 'vertical' : 'long') : prev.kind || 'long';
   m.kind = kind;
@@ -212,6 +232,15 @@ app.post('/api/moldes/:id/cover', express.raw({ type: () => true, limit: '30mb' 
     fs.rmSync(tmp, { force: true });
   }
   res.json(store.update('moldes', m.id, { cover: `/files/covers/${m.id}.jpg?v=${Date.now()}` }));
+});
+// Um quadro parado da prévia do formato, para a capa do card.
+app.get('/api/moldes/:id/still.jpg', async (req, res) => {
+  const m = store.get('moldes', req.params.id);
+  const src = m && path.join(store.UPLOADS_DIR, 'fmtpreview', m.id + '.mp4');
+  if (!m?.preview || !fs.existsSync(src)) return res.status(404).end();
+  const out = path.join(store.UPLOADS_DIR, 'fmtpreview', m.id + '.jpg');
+  if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(src).mtimeMs) await ffmpeg(['-ss', '2', '-i', src, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', out]);
+  res.set('Cache-Control', 'max-age=3600').sendFile(out);
 });
 app.delete('/api/moldes/:id/cover', (req, res) => {
   fs.rmSync(path.join(store.UPLOADS_DIR, 'covers', req.params.id + '.jpg'), { force: true });
@@ -320,7 +349,7 @@ app.post('/api/voices/test', async (req, res) => {
 // ---------- Projetos ----------
 const BUSY = [...jobs.ACTIVE, 'enviando'];
 const publicProject = (p) => {
-  const { manualScript, ...rest } = p;
+  const { manualScript, times, phaseAt, ...rest } = p;
   return { ...rest, hasManualScript: !!manualScript };
 };
 const getP = (req, res) => {
@@ -365,7 +394,8 @@ app.post('/api/projects', (req, res) => {
   const { moldeId = null, items, start = false, resolution = null, makeThumb = true, styleId = null } = req.body || {};
   const molde = moldeId ? store.get('moldes', moldeId) : null;
   if (moldeId && !molde) return res.status(400).json({ error: 'Formato não encontrado.' });
-  const firstLine = (s) => String(s || '').trim().split(/\r?\n/)[0].slice(0, 90).trim();
+  // o nome provisório é a 1ª linha do prompt, sem os links
+  const firstLine = (s) => { const t = String(s || ''); return (t.replace(/https?:\/\/\S+/g, ' ').split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).find(Boolean) || t.trim()).slice(0, 90).trim(); };
   const list = (items || []).map((x) => ({ ...x, topic: x.topic?.trim() || firstLine(x.brief) })).filter((x) => x.topic);
   if (!list.length) return res.status(400).json({ error: 'Escreva o prompt ou o tema do vídeo.' });
   const created = list.map((it) =>
@@ -373,7 +403,7 @@ app.post('/api/projects', (req, res) => {
       topic: it.topic,
       title: it.topic,
       brief: it.brief?.trim() ? STR(it.brief.trim(), 6000) : null,
-      reference: it.reference || null,
+      reference: it.reference || (opcoes.cleanUrl(it.link) ? { url: opcoes.cleanUrl(it.link) } : null),
       manualScript: it.manualScript?.trim() || null,
       moldeId,
       ...storyChoice(req.body),
@@ -491,8 +521,32 @@ app.post('/api/projects/:id/thumb', express.raw({ type: () => true, limit: '30mb
     fs.rmSync(tmp, { force: true });
   }
   p.thumb = `/media/${p.id}/thumbnail.jpg`;
-  p.renderedAt = Date.now();
+  p.thumbAt = Date.now();
+  if (p.options) p.options.thumb = null;
   store.save();
+  res.json(publicProject(p));
+});
+// 3 títulos e 3 thumbs modelados num vídeo de referência (url opcional: troca a referência).
+const making = new Set();
+app.post('/api/projects/:id/options', (req, res) => {
+  const p = getP(req, res);
+  if (!p) return;
+  if (!p.pkg || !p.video) return res.status(400).json({ error: 'O vídeo ainda não está pronto.' });
+  if (BUSY.includes(p.status) || p.status === 'na fila') return res.status(409).json({ error: 'Este vídeo está em produção agora.' });
+  if (making.has(p.id)) return res.status(409).json({ error: 'As opções deste vídeo já estão sendo criadas.' });
+  const url = STR(req.body?.url, 600).trim();
+  if (url && !opcoes.cleanUrl(url)) return res.status(400).json({ error: 'Cole um link completo, começando com https://' });
+  making.add(p.id);
+  res.json(storyRoutes.startTask('opcoes', `Títulos e thumbs: ${p.title.slice(0, 60)}`, async (step) => {
+    try { await opcoes.makeOptions({ p, molde: store.get('moldes', p.moldeId), dir: jobs.projectDir(p), url: url || null, step }); } finally { making.delete(p.id); }
+    return { id: p.id };
+  }, { projectId: p.id }));
+});
+app.post('/api/projects/:id/options/pick', (req, res) => {
+  const p = getP(req, res);
+  if (!p) return;
+  if (BUSY.includes(p.status)) return res.status(409).json({ error: 'Este vídeo está em produção agora.' });
+  try { opcoes.pick(p, jobs.projectDir(p), req.body || {}); } catch (e) { return res.status(400).json({ error: e.message }); }
   res.json(publicProject(p));
 });
 app.post('/api/projects/:id/open', (req, res) => {

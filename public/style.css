@@ -466,7 +466,7 @@ code { font-family: var(--f-mono); font-size: 12px; background: var(--chip); pad
   .tabs button svg { display: none; }
 }
 @media (max-width: 980px) {
-  .prow { grid-template-columns: 100px 1fr; }
+  .prow { grid-template-columns: 100px minmax(0, 1fr); }
   .prow > :nth-child(n+3) { grid-column: 2; }
   .rev { grid-template-columns: 1fr; }
   .rev > div + div { border-left: 0; border-top: 1px solid color-mix(in srgb, var(--gradink) 12%, transparent); }
@@ -540,3 +540,55 @@ code { font-family: var(--f-mono); font-size: 12px; background: var(--chip); pad
 .apside .m { font-size: 12.5px; color: var(--mut); }
 .apside .row { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 760px) { .fprev, .apcard, .apcard.vert, .chead { grid-template-columns: 1fr; } }
+
+/* ===== Tempo por etapa, opções de título/thumb e aba Vozes ===== */
+.prow > .etabox { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+.etahead > span { min-width: 0; }
+.etabox:empty { display: none; }
+.etahead { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 12.5px; color: var(--soft); }
+.etasteps { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 26px; font-size: 12.5px; }
+.etasteps li { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-top: 1px solid var(--line); color: var(--mut); }
+.etasteps li span { flex: 1; }
+.etasteps li b { font-weight: 500; white-space: nowrap; }
+.etasteps li i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--mut); flex: none; }
+.etasteps li.feito i { background: var(--up); box-shadow: none; }
+.etasteps li.agora { color: var(--ink); }
+.etasteps li.agora i { background: var(--blue); box-shadow: none; }
+.etasteps li.total { color: var(--ink); }
+.etasteps li.total i { visibility: hidden; }
+.etasteps li.total span, .etasteps li.total b { font-weight: 650; }
+.ytprev img { width: 100%; display: block; border-radius: var(--r-media); }
+.fcard.anim b { white-space: normal; line-height: 1.35; }
+.opts { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.optt { display: flex; flex-direction: column; gap: 6px; }
+.optt button { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--chip); color: var(--soft); font: inherit; font-size: 13.5px; line-height: 1.35; cursor: pointer; }
+.optt button i { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px var(--mut); }
+.optt button.on { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--blue); }
+.optt button.on i { box-shadow: inset 0 0 0 4px var(--blue); }
+.optb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.optb button { padding: 0; border: 0; background: none; border-radius: 12px; overflow: hidden; cursor: pointer; opacity: .8; }
+.optb button img { display: block; width: 100%; }
+.optb button.on { opacity: 1; outline: 3px solid var(--blue); outline-offset: 2px; }
+.optb button:focus-visible, .optt button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.optref { display: flex; gap: 8px; }
+.optref input { flex: 1; min-width: 0; }
+.modal .optb { max-width: 760px; }
+.vzgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.vzgrid .box { display: flex; flex-direction: column; gap: 14px; }
+.vzread { padding: 12px 14px; border-radius: 12px; background: var(--chip); font-size: 14px; line-height: 1.55; }
+.vzread small { display: block; color: var(--mut); font-size: 12px; margin-bottom: 4px; }
+.vzrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.vzlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.vzcard { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+#vzMine .vzcard { background: var(--chip); box-shadow: none; }
+.vzcard .vzt b { display: block; font-size: 14px; }
+.vzcard .vzt small { color: var(--mut); font-size: 12px; }
+.vzcard audio, #vzPick audio { width: 100%; height: 36px; }
+@media (max-width: 760px) {
+  .vzgrid { grid-template-columns: 1fr; }
+  .etasteps { grid-template-columns: 1fr; }
+  .optref { flex-direction: column; }
+  .top { flex-wrap: wrap; justify-content: space-between; height: auto; padding: 10px 12px; gap: 8px; }
+  .top .tabs { order: 3; width: 100%; margin: 0; }
+  .tabs button { flex: 1 1 auto; justify-content: center; padding: 0 4px; font-size: 13px; gap: 3px; min-width: 0; }
+}
