@@ -14,6 +14,7 @@ import * as tts from './lib/tts.js';
 import * as jobs from './lib/jobs.js';
 import * as kiwify from './lib/kiwify.js';
 import * as claudeCode from './lib/claudecode.js';
+import * as eta from './lib/eta.js';
 import * as animate from './lib/animate.js';
 import { PLATFORMS, PROFILE_PLATFORMS, cleanPlatforms, maxMinutes } from './lib/platforms.js';
 import { allStyles, sanitizeStyle, getStyle } from './lib/styles.js';
@@ -327,7 +328,10 @@ const getP = (req, res) => {
   if (!p) res.status(404).json({ error: 'Vídeo não encontrado.' });
   return p;
 };
-app.get('/api/projects', (req, res) => res.json(store.list('projects').map(publicProject)));
+app.get('/api/projects', (req, res) => {
+  const etas = eta.all();
+  res.json(store.list('projects').map((p) => ({ ...publicProject(p), eta: etas[p.id] || null })));
+});
 app.get('/api/projects/:id', (req, res) => {
   const p = getP(req, res);
   if (p) res.json(publicProject(p));

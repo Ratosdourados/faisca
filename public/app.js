@@ -1051,11 +1051,24 @@ function targetsOf(p) {
 }
 const platChips = (platforms) => platforms.map((k) => `<span class="pchip ${k}">${esc(PLAT_IC[k])}</span>`).join('');
 
+// Estimativa do servidor (tempos reais dos vídeos já feitos).
+const mins = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
+function etaText(p) {
+  const e = p.eta;
+  if (!e) return '';
+  const at = new Date(Date.now() + (e.wait + e.sec) * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const first = e.learned ? '' : ' · 1ª vez neste estilo, pode variar';
+  if (p.status === 'rascunho' || p.status === 'erro') return `⏱ leva uns ${mins(e.sec)}${first}`;
+  if (p.status === 'na fila') return `⏱ ${e.wait > 30 ? `começa em uns ${mins(e.wait)} · ` : ''}pronto por volta das ${at}${first}`;
+  return `⏱ faltam uns ${mins(e.sec)} · pronto por volta das ${at}${e.late ? ' · esta etapa está demorando mais que o normal' : first}`;
+}
+const PHASE_LBL = { escrita: 'Animação · a IA está escrevendo', conferência: 'Animação · conferindo', gravação: 'Animação · gravando os quadros', junção: 'Animação · juntando imagem e som' };
 function stageOf(p) {
   if (p.status === 'rascunho') return p.moldeId ? ['Pronto pra começar', null] : ['Escolha um formato', null];
   if (p.status === 'na fila') return ['Esperando a vez...', 0];
   if (p.status === 'erro') return ['Erro', null];
   const lbl = { roteiro: 'Roteiro · escrevendo o texto', imagens: 'Imagens · buscando fundos', narração: 'Narração · gerando a voz', edição: 'Edição · montando as cenas', thumbnail: 'Thumbnail · criando a capa' }[p.status] || p.status;
+  if (PHASE_LBL[p.phase]) return [PHASE_LBL[p.phase] + (p.phase === 'escrita' && p.aiChars > 999 ? ` (${Math.round(p.aiChars / 1000)} mil letras)` : ''), p.stageProgress || 0];
   return [lbl, p.stageProgress || 0];
 }
 function thumbOf(p) {
@@ -1089,7 +1102,7 @@ function renderProducao() {
       <div class="th">${thumbOf(p)}</div>
       <div><div class="t">${esc(p.title)}</div><div class="m">${m ? platChips(targetsOf(p).platforms) : ''}${p.brief ? 'prompt próprio' : p.reference ? `${esc(p.reference.channelTitle)} · ${compact(p.reference.views)}` : p.hasManualScript ? 'roteiro próprio' : 'tema livre'}${p.lang ? ` · ${esc(p.lang.language)}` : ''}</div></div>
       <button class="pillbtn moldebtn" data-pop="pcfg" ${busyNow || p.status === 'na fila' ? 'disabled' : ''}><span class="nm">${m ? `${esc(m.icon || '')} ${esc(m.name)}` : 'Escolha um formato'}</span><span class="caret">▾</span></button>
-      <div><div class="stage"><span>${lbl}</span>${pct != null && busyNow ? `<span class="pct">${pct}%</span>` : ''}</div>${pct != null ? `<div class="track"><div style="width:${busyNow ? Math.max(3, pct) : 0}%"></div></div>` : ''}${p.error ? `<div class="err">${esc(p.error)}</div>` : ''}</div>
+      <div><div class="stage"><span>${lbl}</span>${pct != null && busyNow ? `<span class="pct">${pct}%</span>` : ''}</div>${pct != null ? `<div class="track"><div style="width:${busyNow ? Math.max(3, pct) : 0}%"></div></div>` : ''}<div class="mut" data-eta="${p.id}" style="font-size:11.5px;margin-top:5px">${etaText(p)}</div>${p.error ? `<div class="err">${esc(p.error)}</div>` : ''}</div>
       <div class="acts">${['rascunho', 'erro'].includes(p.status) ? `<button class="play" data-act="start" title="Produzir">${ICON.play}</button>` : busyNow ? '<span class="spin mut"></span>' : ''}${!busyNow ? '<button class="btn xs ghost" data-act="remove">✕ Remover</button>' : ''}</div>
     </div>`;
   }).join('')}</div>` : `<div class="empty"><b>Nada em produção</b>Abra um formato na aba Formatos, escreva o prompt e produza. Ou clique em “+ Adicionar vídeo”.</div>`);
@@ -1303,7 +1316,8 @@ setInterval(async () => {
   if (!active && S.view !== 'upload') return;
   if (openPop || $('.modal-bg')) return; // não atrapalha quem está editando
   try { await load.projects(); } catch { return; } // servidor fora do ar por um instante: tenta de novo no próximo ciclo
-  const sig = S.projects.map((p) => p.id + p.status + (p.stageProgress || 0) + (p.scheduledFor || '')).join();
+  const sig = S.projects.map((p) => p.id + p.status + (p.stageProgress || 0) + (p.phase || '') + (p.scheduledFor || '')).join();
+  for (const p of S.projects) { const el = $(`[data-eta="${p.id}"]`); if (el) el.textContent = etaText(p); }
   if (sig !== lastSig) {
     lastSig = sig;
     if (S.view === 'upload') { await load.status(); render.upload(); }
