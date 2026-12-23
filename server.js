@@ -568,21 +568,24 @@ app.post('/api/oauth/finish', async (req, res) => {
     refreshChannel(ch).catch(() => {});
     res.json({ id: ch.id, title: ch.title });
   } catch (err) {
+    console.log('Conexão do canal: ' + err.message);
     res.status(400).json({ error: err.message });
   }
 });
 app.get('/oauth/callback', async (req, res) => {
   const { code, state, error } = req.query;
-  const page = (msg) => `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;background:#0a0a0a;color:#f5f5f5;display:grid;place-items:center;height:100vh"><div style="text-align:center"><h2>${msg}</h2><p style="color:#8c8c8c">Você já pode fechar esta janela.</p><script>setTimeout(()=>{try{window.opener&&window.opener.postMessage('faisca-oauth','*')}catch(e){};window.close()},1200)</script></div>`;
+  // Só fecha sozinha (e avisa o app) quando deu certo; com erro, a mensagem fica na tela.
+  const page = (msg, ok = false) => `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;background:#0a0a0a;color:#f5f5f5;display:grid;place-items:center;height:100vh"><div style="text-align:center"><h2>${msg}</h2><p style="color:#8c8c8c">Você já pode fechar esta janela.</p>${ok ? `<script>setTimeout(()=>{try{window.opener&&window.opener.postMessage('faisca-oauth','*')}catch(e){};window.close()},1200)</script>` : ''}</div>`;
   if (error) return res.send(page('Login cancelado.'));
   if (!pendingStates.has(state)) return res.status(400).send(page('Sessão de login inválida. Tente de novo.'));
   pendingStates.delete(state);
   try {
     const ch = await finishChannel(code);
-    res.send(page(`Canal "${ch.title}" conectado!`));
+    res.send(page(`Canal "${ch.title}" conectado!`, true));
     refreshChannel(ch).catch(() => {});
   } catch (err) {
-    res.send(page('Erro: ' + err.message));
+    console.log('Conexão do canal: ' + err.message);
+    res.send(page('Erro: ' + String(err.message).replace(/[<>&]/g, ' ')));
   }
 });
 const publicChannel = ({ refreshToken, accessToken, accessExpires, ...c }) => c;
