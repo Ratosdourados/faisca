@@ -543,6 +543,34 @@ app.get('/api/oauth/start', (req, res) => {
   pendingStates.add(state);
   res.json({ url: yt.authUrl(REDIRECT, state) });
 });
+// Primeiro canal conectado: os formatos de YouTube que estão sem canal passam a usar ele.
+async function finishChannel(code) {
+  const ch = await yt.finishAuth(code, REDIRECT);
+  if (store.list('channels').length === 1) {
+    for (const m of store.list('moldes')) {
+      if (!m.channelIds?.length && m.platforms?.some((x) => x === 'youtube' || x === 'shorts')) store.update('moldes', m.id, { channelIds: [ch.id] });
+    }
+  }
+  return ch;
+}
+// Pelo site da VPS o Google devolve o login para 127.0.0.1 (o aparelho da pessoa) e a página não abre:
+// a pessoa cola aqui o endereço dessa página.
+app.post('/api/oauth/finish', async (req, res) => {
+  let q;
+  try { q = new URL(String(req.body?.url || '').trim()).searchParams; } catch { return res.status(400).json({ error: 'Cole o endereço inteiro da página, começando com http://127.0.0.1' }); }
+  if (q.get('error')) return res.status(400).json({ error: 'O login foi cancelado no Google. Tente de novo.' });
+  const [code, state] = [q.get('code'), q.get('state')];
+  if (!code || !state) return res.status(400).json({ error: 'Esse endereço não é o da página final do login do Google.' });
+  if (!pendingStates.has(state)) return res.status(400).json({ error: 'Esse login já foi usado ou venceu. Clique em conectar de novo.' });
+  pendingStates.delete(state);
+  try {
+    const ch = await finishChannel(code);
+    refreshChannel(ch).catch(() => {});
+    res.json({ id: ch.id, title: ch.title });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
 app.get('/oauth/callback', async (req, res) => {
   const { code, state, error } = req.query;
   const page = (msg) => `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;background:#0a0a0a;color:#f5f5f5;display:grid;place-items:center;height:100vh"><div style="text-align:center"><h2>${msg}</h2><p style="color:#8c8c8c">Você já pode fechar esta janela.</p><script>setTimeout(()=>{try{window.opener&&window.opener.postMessage('faisca-oauth','*')}catch(e){};window.close()},1200)</script></div>`;
@@ -550,7 +578,7 @@ app.get('/oauth/callback', async (req, res) => {
   if (!pendingStates.has(state)) return res.status(400).send(page('Sessão de login inválida. Tente de novo.'));
   pendingStates.delete(state);
   try {
-    const ch = await yt.finishAuth(code, REDIRECT);
+    const ch = await finishChannel(code);
     res.send(page(`Canal "${ch.title}" conectado!`));
     refreshChannel(ch).catch(() => {});
   } catch (err) {

@@ -1432,7 +1432,25 @@ function ledgerDialog(c, type) {
   el.addEventListener('click', async (e) => { const d = e.target.closest('[data-ldel]'); if (d) { await api('/api/ledger/' + d.dataset.ldel, { method: 'DELETE' }); close(); await loadDash(); ledgerDialog(c, type); } });
 }
 async function connectChannel(btn) {
-  return busy(btn, async () => { const { url } = await api('/api/oauth/start'); window.open(url, 'faisca-oauth', 'width=520,height=720'); });
+  return busy(btn, async () => {
+    const { url } = await api('/api/oauth/start');
+    if (['127.0.0.1', 'localhost'].includes(location.hostname)) return window.open(url, 'faisca-oauth', 'width=520,height=720');
+    // Fora do PC onde o app roda, o Google devolve para 127.0.0.1 e a página não abre: a pessoa cola o endereço.
+    const { el, close } = modal('Conectar canal do YouTube', `
+      <p><b>1.</b> Abra o login do Google e escolha o e-mail e o canal certos.</p>
+      <p><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener">Abrir login do Google</a></p>
+      <p><b>2.</b> No fim aparece uma página que <b>não abre</b> (127.0.0.1). É normal: copie o endereço dela.</p>
+      <p><b>3.</b> Volte aqui e cole:</p>
+      <form id="oaf"><label class="f">Endereço da página<input name="url" autocomplete="off" placeholder="http://127.0.0.1:4777/oauth/callback?..." required></label><button class="btn pri">Concluir</button></form>`);
+    $('#oaf', el).onsubmit = (e) => {
+      e.preventDefault();
+      busy($('button', e.target), async () => {
+        await api('/api/oauth/finish', { method: 'POST', body: { url: new FormData(e.target).get('url') } });
+        close();
+        window.postMessage('faisca-oauth', '*');
+      });
+    };
+  });
 }
 addEventListener('message', async (e) => { if (e.data === 'faisca-oauth') { await load.channels(); await load.status(); toast('Canal conectado.'); if (S.view === 'painel') loadDash(); if (S.view === 'config') render.config(); refreshFormatos(); document.dispatchEvent(new Event('faisca-channels')); } });
 $('#v-painel').addEventListener('click', (e) => {
